@@ -1,7 +1,7 @@
 name: Build ScreenControl
 on:
   push:
-    branches: [main, 'codex/**']
+    branches: [main]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
         run: ./script/package_app.sh release universal
       - name: Verify app architectures and signature
         run: |
-          lipo -verify_arch arm64 x86_64 dist/ScreenControl.app/Contents/MacOS/ScreenControl
+          lipo dist/ScreenControl.app/Contents/MacOS/ScreenControl -verify_arch arm64 x86_64
           codesign --verify --strict dist/ScreenControl.app
       - name: Package and validate Stream Deck plugin
         run: ./script/package_plugin.sh

@@ -25,7 +25,7 @@ The first press of a workspace action applies the layout. Closing or quitting on
 7. In **Actions**, create named actions and optional keyboard shortcuts. Shortcuts must include Command or Control; conflicts are reported. ScreenControl must remain running for global hotkeys. Action links can launch the app.
 8. Double-click the `.streamDeckPlugin` installer. In Stream Deck, find **ScreenControl**, drag **Display Setup** or **Workspace** onto a key, and choose a saved action. Click **Refresh Actions** after adding or renaming actions. Button titles and icons can be customized in Stream Deck.
 
-The plugin shows a check when the app acknowledges an action and a warning for failures or a missing acknowledgement. For display actions, the check means the trial started; you still need to choose Keep. App launch delivery alone is not reported as success.
+The plugin shows a check when the app acknowledges an action and a warning for failures, partial window arrangements, or a missing acknowledgement. For display actions, the check means the trial started; you still need to choose Keep. App launch delivery alone is not reported as success.
 
 ## Scope and current limits
 

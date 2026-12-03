@@ -8,13 +8,19 @@ APP_BUNDLE="$ROOT_DIR/dist/ScreenControl.app"
 export CLANG_MODULE_CACHE_PATH="$ROOT_DIR/.build/ModuleCache"
 export SWIFTPM_MODULECACHE_OVERRIDE="$ROOT_DIR/.build/ModuleCache"
 BUILD_ARGS=(--disable-sandbox --cache-path "$ROOT_DIR/.build/cache" --config-path "$ROOT_DIR/.build/config" --security-path "$ROOT_DIR/.build/security" -c "$CONFIGURATION")
-if [[ "$ARCHITECTURE" == "universal" ]]; then
-  BUILD_ARGS+=(--arch arm64 --arch x86_64)
-fi
-swift build "${BUILD_ARGS[@]}"
-BIN_DIR="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)"
 mkdir -p "$APP_BUNDLE/Contents/MacOS"
-cp "$BIN_DIR/ScreenControl" "$APP_BUNDLE/Contents/MacOS/ScreenControl"
+if [[ "$ARCHITECTURE" == "universal" ]]; then
+  # Build each slice with SwiftPM, including on Macs with Command Line Tools only.
+  swift build "${BUILD_ARGS[@]}" --arch arm64
+  ARM_BIN="$(swift build "${BUILD_ARGS[@]}" --arch arm64 --show-bin-path)/ScreenControl"
+  swift build "${BUILD_ARGS[@]}" --arch x86_64
+  INTEL_BIN="$(swift build "${BUILD_ARGS[@]}" --arch x86_64 --show-bin-path)/ScreenControl"
+  /usr/bin/lipo -create "$ARM_BIN" "$INTEL_BIN" -output "$APP_BUNDLE/Contents/MacOS/ScreenControl"
+else
+  swift build "${BUILD_ARGS[@]}"
+  BIN_DIR="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)"
+  cp "$BIN_DIR/ScreenControl" "$APP_BUNDLE/Contents/MacOS/ScreenControl"
+fi
 chmod +x "$APP_BUNDLE/Contents/MacOS/ScreenControl"
 cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

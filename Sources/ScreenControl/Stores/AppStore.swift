@@ -127,7 +127,7 @@ final class AppStore: ObservableObject {
 
     func undoWindows() {
         guard !isRunning, let backup = previousWindows else { return }
-        do { status = try WindowService.arrange(backup, fallback: true); previousWindows = nil }
+        do { status = try WindowService.arrange(backup, fallback: true).message; previousWindows = nil }
         catch { self.error = error.localizedDescription }
     }
 
@@ -137,7 +137,7 @@ final class AppStore: ObservableObject {
         defer { isRunning = false }
         do {
             previousWindows = try WindowService.snapshot(of: workspace)
-            status = try WindowService.arrange(workspace, fallback: true)
+            status = try WindowService.arrange(workspace, fallback: true).message
         } catch { self.error = error.localizedDescription }
     }
 
@@ -151,6 +151,7 @@ final class AppStore: ObservableObject {
         Task { @MainActor in
             defer { isRunning = false }
             do {
+                var succeeded = true
                 if action.kind == .displays {
                     guard let layout = configuration.displayLayouts.first(where: { $0.id == action.targetID }) else { throw ScreenControlError.message("The display setup is missing.") }
                     try previewDisplays(layout.displays)
@@ -173,11 +174,12 @@ final class AppStore: ObservableObject {
                         appliedActions.remove(id)
                     } else {
                         if action.kind == .open || action.repeatBehavior == .toggleClose || action.repeatBehavior == .toggleQuit { await WindowService.openApps(workspace) }
-                        status = try WindowService.arrange(workspace, fallback: action.fallbackToMain)
-                        appliedActions.insert(id)
+                        let result = try WindowService.arrange(workspace, fallback: action.fallbackToMain)
+                        status = result.message; succeeded = result.succeeded
+                        if result.succeeded { appliedActions.insert(id) } else { appliedActions.remove(id) }
                     }
                 }
-                receipt(id, requestID, success: true, message: status)
+                receipt(id, requestID, success: succeeded, message: status)
             } catch { self.error = error.localizedDescription; status = "Action could not finish"; receipt(id, requestID, success: false, message: error.localizedDescription) }
         }
     }

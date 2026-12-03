@@ -11,6 +11,13 @@ struct LiveWindow {
     let minimized: Bool
 }
 
+struct WindowArrangementResult {
+    let moved: Int
+    let warnings: [String]
+    var succeeded: Bool { moved > 0 && warnings.isEmpty }
+    var message: String { "Arranged \(moved) window(s)." + (warnings.isEmpty ? "" : " " + warnings.joined(separator: "; ")) }
+}
+
 @MainActor
 enum WindowService {
     static var trusted: Bool { AXIsProcessTrusted() }
@@ -69,7 +76,7 @@ enum WindowService {
         return result
     }
 
-    static func arrange(_ workspace: Workspace, fallback: Bool) throws -> String {
+    static func arrange(_ workspace: Workspace, fallback: Bool) throws -> WindowArrangementResult {
         let live = try windows()
         let pairs = matches(workspace.windows, in: live, allowSingleWindowFallback: true)
         let displays = DisplayService.connected()
@@ -91,7 +98,7 @@ enum WindowService {
         }
         let missing = workspace.windows.count - pairs.count
         if missing > 0 { warnings.append("\(missing) window(s) unavailable or ambiguous") }
-        return "Arranged \(moved) window(s)." + (warnings.isEmpty ? "" : " " + warnings.joined(separator: "; "))
+        return WindowArrangementResult(moved: moved, warnings: warnings)
     }
 
     static func snapshot(of workspace: Workspace) throws -> Workspace {
