@@ -1,0 +1,36 @@
+name: Build ScreenControl
+on:
+  push:
+    branches: [main, 'codex/**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test layout logic and Stream Deck bridge
+        run: ./script/test.sh
+      - name: Build universal app
+        run: ./script/package_app.sh release universal
+      - name: Verify app architectures and signature
+        run: |
+          lipo -verify_arch arm64 x86_64 dist/ScreenControl.app/Contents/MacOS/ScreenControl
+          codesign --verify --strict dist/ScreenControl.app
+      - name: Package and validate Stream Deck plugin
+        run: ./script/package_plugin.sh
+      - name: Package download
+        run: ditto -c -k --sequesterRsrc --keepParent dist/ScreenControl.app dist/ScreenControl-universal.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenControl-macOS
+          path: |
+            dist/ScreenControl-universal.zip
+            dist/*.streamDeckPlugin
+          if-no-files-found: error

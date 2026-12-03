@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+CONFIGURATION="${1:-debug}"
+ARCHITECTURE="${2:-native}"
+APP_BUNDLE="$ROOT_DIR/dist/ScreenControl.app"
+export CLANG_MODULE_CACHE_PATH="$ROOT_DIR/.build/ModuleCache"
+export SWIFTPM_MODULECACHE_OVERRIDE="$ROOT_DIR/.build/ModuleCache"
+BUILD_ARGS=(--disable-sandbox --cache-path "$ROOT_DIR/.build/cache" --config-path "$ROOT_DIR/.build/config" --security-path "$ROOT_DIR/.build/security" -c "$CONFIGURATION")
+if [[ "$ARCHITECTURE" == "universal" ]]; then
+  BUILD_ARGS+=(--arch arm64 --arch x86_64)
+fi
+swift build "${BUILD_ARGS[@]}"
+BIN_DIR="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)"
+mkdir -p "$APP_BUNDLE/Contents/MacOS"
+cp "$BIN_DIR/ScreenControl" "$APP_BUNDLE/Contents/MacOS/ScreenControl"
+chmod +x "$APP_BUNDLE/Contents/MacOS/ScreenControl"
+cat > "$APP_BUNDLE/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>ScreenControl</string>
+  <key>CFBundleIdentifier</key><string>com.matwebapps.ScreenControl</string>
+  <key>CFBundleName</key><string>ScreenControl</string>
+  <key>CFBundleDisplayName</key><string>ScreenControl</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLName</key><string>ScreenControl Action</string>
+    <key>CFBundleURLSchemes</key><array><string>screencontrol</string></array>
+  </dict></array>
+</dict></plist>
+PLIST
+/usr/bin/codesign --force --sign - "$APP_BUNDLE"
+echo "Built $APP_BUNDLE"

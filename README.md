@@ -1,1 +1,77 @@
-# screencontrol
+# ScreenControl
+
+A native macOS app for saved display arrangements, workspace window layouts, and independent keyboard / Stream Deck actions.
+
+## First version
+
+- **Displays:** capture connected monitors, drag colored screen rectangles to arrange them, choose a primary display, and save multiple setups. No virtual desk.
+- **Workspaces:** capture ordinary app windows, select which belong to a workspace, and restore their positions and sizes across displays.
+- **Actions:** create separately named actions for a display setup, arranging existing windows, or opening and arranging a workspace. Each can have its own global keyboard shortcut.
+- **Repeat press:** choose Reapply, Show/Minimize, Open/Close Windows, or Open/Quit Apps for each workspace action. Reapply is the default. Quit Apps requires an explicit acknowledgement because unrelated windows in those apps can close too.
+- **Stream Deck:** companion plugin with separate Display Setup and Workspace actions and a saved-action dropdown. Works with keys on Stream Deck and Stream Deck +.
+- **Apple Shortcuts:** copy an action's `screencontrol://run/<action-id>` link and use **Open URLs** in the Shortcuts app. Native App Intents discovery is not included yet.
+- **Undo Window Arrangement:** restores positions of affected existing windows. It does not reopen closed documents or undo app termination.
+
+The first press of a workspace action applies the layout. Closing or quitting on a later press requires both a previous successful application in this app session and matching live workspace windows. Manually closed windows cause the next press to take the apply/open path. Ambiguous window titles are skipped rather than selecting an arbitrary window, and close/quit uses stricter matching than ordinary arrangement. ScreenControl never force-quits apps or dismisses save prompts.
+
+## Install and use
+
+1. Download the latest successful **ScreenControl-macOS** artifact from [GitHub Actions](https://github.com/matgdp/screencontrol/actions/workflows/build.yml).
+2. Extract `ScreenControl-universal.zip` and move **ScreenControl.app** to Applications. The workflow builds for both Apple silicon and Intel.
+3. Open the app. This prototype is ad-hoc signed, not Developer ID signed or notarized; macOS may require approval in **System Settings → Privacy & Security**.
+4. For workspace control, allow ScreenControl in **Privacy & Security → Accessibility**. Monitor arrangement does not require that permission. No Screen Recording permission is requested.
+5. In **Displays**, capture and save each monitor setup. Applying a setup starts a **15-second trial**: choose **Keep** in the window or menu bar, or the app restores the old positions.
+6. Arrange your app windows, choose **Workspaces → Capture Windows**, select the windows you want, and save.
+7. In **Actions**, create named actions and optional keyboard shortcuts. Shortcuts must include Command or Control; conflicts are reported. ScreenControl must remain running for global hotkeys. Action links can launch the app.
+8. Double-click the `.streamDeckPlugin` installer. In Stream Deck, find **ScreenControl**, drag **Display Setup** or **Workspace** onto a key, and choose a saved action. Click **Refresh Actions** after adding or renaming actions. Button titles and icons can be customized in Stream Deck.
+
+The plugin shows a check when the app acknowledges an action and a warning for failures or a missing acknowledgement. For display actions, the check means the trial started; you still need to choose Keep. App launch delivery alone is not reported as success.
+
+## Scope and current limits
+
+- macOS **14 Sonoma or later**. The plugin requires **Stream Deck 7.1 or later** and uses its bundled Node.js 24 runtime; users do not need Node installed.
+- Display profiles change **positions and primary display**, retaining current resolution, scaling, refresh rate, orientation, and mirroring. The connected display identities and sizes must match the saved setup. Recapture after resolution / orientation changes. Arrangements last for the current login session and can be reapplied later.
+- Connect an iPad with **Sidecar first**; ScreenControl arranges the connected display. Automatic Sidecar connection is not implemented.
+- Recognized-monitor automatic switching and workspace variants per monitor combination are future work. This version uses explicit actions.
+- Ordinary windows only. Full-screen windows, Spaces creation / movement, and app-specific floating panels are excluded. Accessibility support and minimum window sizes vary by app.
+- Open Workspace launches the saved apps and waits briefly for windows. It does **not** recreate individual tabs, documents, or browser profiles. Multiple indistinguishable windows may be skipped. Missing apps/windows and unsupported changes are reported in the status line.
+- Window positions use proportions of the usable display area. A per-action option moves windows to the primary display if their saved screen is missing; disabling it leaves those windows alone.
+- Close/quit behavior checks live windows, and reapplying after an app restart starts with arrangement again. Window minimize state and closed documents are not part of arrangement undo.
+- Keep/Revert is app-managed. Normal Quit reverts a pending trial; an app crash or force-quit during the trial can leave the trial arrangement in place. Use System Settings → Displays if recovery is needed.
+- Stream Deck button operation on physical hardware and actual display reconfiguration still need an on-device acceptance test. No automatic monitor or app rearrangement happens just by launching ScreenControl.
+
+## Data and privacy
+
+All app data stays on the Mac at `~/Library/Application Support/ScreenControl/configuration.json`. It contains display identifiers, app bundle identifiers, window titles, optional document identifiers, geometry, and action settings. The plugin reads this file locally and opens only UUID-based ScreenControl action links. Per-request acknowledgement files are local and expire after a day. There is no telemetry, cloud account, or external web service.
+
+Do not commit your configuration file: window titles and document identifiers can contain private information. An unreadable or newer configuration is preserved and saving is disabled rather than silently overwriting it.
+
+## Development
+
+SwiftPM, SwiftUI, AppKit, Core Graphics, Accessibility, and Carbon global hotkeys; no third-party Swift dependencies. Sources are split into App, Models, Stores, Services, Views, and Support. The Stream Deck bridge uses Node built-ins and the Stream Deck WebSocket protocol, with no runtime npm dependencies.
+
+```sh
+./script/build_and_run.sh             # build a real .app bundle and launch
+./script/build_and_run.sh --verify    # launch and verify the process
+./script/build_and_run.sh --build-only
+./script/build_and_run.sh --debug     # launch in LLDB
+./script/build_and_run.sh --logs
+./script/build_and_run.sh --telemetry
+./script/test.sh                      # XCTest + Node tests; full Xcode required
+./script/smoke_test.sh                # same core behavior checks with Command Line Tools
+./script/package_app.sh release universal
+./script/package_plugin.sh            # requires Node 24 + npm/npx
+```
+
+The Codex Run action invokes `script/build_and_run.sh`. Build scripts keep compiler caches inside the checkout and disable SwiftPM's nested build-tool sandbox to work in managed development environments; this does not change macOS security settings. Builds are staged in ignored `dist/`.
+
+GitHub Actions runs XCTest and Node tests, builds the universal app, verifies both architectures and the ad-hoc signature, validates and packages the plugin with Elgato's official CLI, and uploads the app ZIP and plugin installer. Builds are not automatically published as releases.
+
+## Acceptance checks
+
+- Save two connected-display setups; apply each, exercise Keep and the timed Revert, and verify the primary screen.
+- Save a workspace containing two different windows from one app; test exact matching and report skipped ambiguous windows.
+- Exercise every repeat option; manually close one saved window between presses and verify it takes the restore path.
+- Check unsaved-document prompts remain visible for Close and Quit. Check unrelated app windows are untouched by Arrange and Close.
+- Disconnect a saved monitor and test the primary-display fallback option. Reconnect Sidecar before testing iPad layouts.
+- Install the plugin, assign distinct actions to separate keys, and verify acknowledgements and missing-action warnings on actual hardware.
