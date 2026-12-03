@@ -29,7 +29,7 @@ final class AppStore: ObservableObject {
         do {
             if FileManager.default.fileExists(atPath: Self.configurationURL.path) {
                 configuration = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: Self.configurationURL))
-                guard configuration.version == 1 else { throw ScreenControlError.message("This configuration was saved by a newer version of ScreenControl.") }
+                guard (1...2).contains(configuration.version) else { throw ScreenControlError.message("This configuration was saved by a newer version of ScreenControl.") }
             }
         } catch { configurationReadable = false; self.error = "Could not read saved setups: \(error.localizedDescription). The original file has been left in place. Recover or move configuration.json before restarting ScreenControl." }
         refresh()
@@ -64,6 +64,7 @@ final class AppStore: ObservableObject {
     @discardableResult func save() -> Bool {
         guard configurationReadable else { error = "Saving is disabled to protect the unreadable configuration.json. Recover or move that file, then restart ScreenControl."; return false }
         do {
+            if configuration.workspaces.contains(where: { $0.windows.contains(where: { $0.chrome != nil }) }) { configuration.version = 2 }
             try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
             let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(configuration).write(to: Self.configurationURL, options: .atomic)
@@ -172,9 +173,12 @@ final class AppStore: ObservableObject {
                     NSApp.activate(ignoringOtherApps: true)
                 } else {
                     guard let workspace = configuration.workspaces.first(where: { $0.id == action.targetID }) else { throw ScreenControlError.message("The workspace is missing.") }
-                    let live = try WindowService.windows()
+                    let hasChrome = workspace.windows.contains { $0.chrome != nil }
+                    let live = try WindowService.windows(includeChromeMetadata: hasChrome)
+                    if hasChrome { ChromeService.bindExisting(workspace.windows) }
                     let pairs = WindowService.matches(workspace.windows, in: live, allowSingleWindowFallback: false)
-                    let allPresent = !workspace.windows.isEmpty && pairs.count == workspace.windows.count
+                    let tabRestoreAction = action.kind == .open || action.repeatBehavior == .toggleClose || action.repeatBehavior == .toggleQuit
+                    let allPresent = !workspace.windows.isEmpty && pairs.count == workspace.windows.count && (!tabRestoreAction || ChromeService.hasAllSavedTabs(workspace.windows))
                     previousWindows = try WindowService.snapshot(of: workspace)
                     let decision = ActionDecision.resolve(behavior: action.repeatBehavior, previouslyApplied: appliedActions.contains(id),
                                                           allPresent: allPresent, allMinimized: pairs.allSatisfy { $0.1.minimized })
@@ -187,10 +191,15 @@ final class AppStore: ObservableObject {
                         WindowService.quit(workspace); status = "Requested normal quit of workspace apps. Check for save prompts."
                         appliedActions.remove(id)
                     } else {
-                        if action.kind == .open || action.repeatBehavior == .toggleClose || action.repeatBehavior == .toggleQuit { await WindowService.openApps(workspace) }
+                        var chromeWarnings: [String] = []
+                        if tabRestoreAction {
+                            chromeWarnings = await ChromeService.restore(workspace)
+                            await WindowService.openApps(workspace)
+                        }
                         let result = try WindowService.arrange(workspace, fallback: action.fallbackToMain)
-                        status = result.message; succeeded = result.succeeded
-                        if result.succeeded { appliedActions.insert(id) } else { appliedActions.remove(id) }
+                        status = result.message + (chromeWarnings.isEmpty ? "" : " " + chromeWarnings.joined(separator: "; "))
+                        succeeded = result.succeeded && chromeWarnings.isEmpty
+                        if succeeded { appliedActions.insert(id) } else { appliedActions.remove(id) }
                     }
                 }
                 receipt(id, requestID, success: succeeded, message: status)
