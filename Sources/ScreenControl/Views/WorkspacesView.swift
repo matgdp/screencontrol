@@ -18,14 +18,7 @@ struct WorkspacesView: View {
                 }
                 if !store.accessibilityGranted {
                     GroupBox {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label("Accessibility access needed", systemImage: "hand.raised.fill").font(.headline)
-                            Text("Allow ScreenControl to read and arrange windows, then capture your workspace.")
-                            HStack {
-                                Button("Allow Access…") { WindowService.requestAccess() }
-                                Button("Check Again") { store.refresh() }
-                            }
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                        AccessibilityAccessView(store: store).frame(maxWidth: .infinity, alignment: .leading).padding(10)
                     }
                 }
                 if store.configuration.workspaces.isEmpty {
@@ -56,6 +49,7 @@ struct WorkspacesView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(24)
         }
+        .onAppear { store.refreshAccessibility() }
         .sheet(isPresented: $capturing) { WorkspaceEditor(store: store, original: nil) }
         .sheet(item: $editing) { workspace in WorkspaceEditor(store: store, original: workspace) }
         .confirmationDialog("Delete \(deleting?.name ?? "workspace") and its actions?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {

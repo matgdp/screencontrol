@@ -53,15 +53,13 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Window control") {
-                Label(store.accessibilityGranted ? "Accessibility access granted" : "Accessibility access needed", systemImage: store.accessibilityGranted ? "checkmark.circle" : "hand.raised")
+                AccessibilityAccessView(store: store)
                 Text("ScreenControl uses Accessibility to read window titles and move, resize, minimize, or close the windows you select. Layouts stay on this Mac.").foregroundStyle(.secondary)
-                Button("Allow Accessibility Access…") { WindowService.requestAccess() }
-                Button("Check Access") { store.refresh() }
             }
             Section("Stream Deck & Apple Shortcuts") {
                 Text("Create actions in ScreenControl, then select them in the companion Stream Deck plugin. For Apple Shortcuts, copy an action link and use the Open URLs action.")
                 Text("Display changes require Keep within 15 seconds. Sidecar must already be connected. ScreenControl does not change display resolution, orientation, mirroring, or Spaces in this version.").foregroundStyle(.secondary)
             }
-        }.formStyle(.grouped).frame(width: 560, height: 420)
+        }.formStyle(.grouped).frame(width: 650, height: 480)
     }
 }

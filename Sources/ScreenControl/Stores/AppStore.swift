@@ -16,11 +16,12 @@ final class AppStore: ObservableObject {
     private var trialTask: Task<Void, Never>?
     private var screenObserver: NSObjectProtocol?
     private var activationObserver: NSObjectProtocol?
+    private var accessibilityTimer: Timer?
     private let hotKeys = HotKeyService()
     private var appliedActions = Set<UUID>()
     private var configurationReadable = true
     static var directory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("ScreenControl", isDirectory: true)
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(AppIdentity.supportDirectoryName, isDirectory: true)
     }
     static var configurationURL: URL { directory.appendingPathComponent("configuration.json") }
 
@@ -40,9 +41,22 @@ final class AppStore: ObservableObject {
         activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
+        // Authorization can change while System Settings is frontmost or a sheet is open.
+        // Poll only the trust boolean, never the display list or other apps' window contents.
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshAccessibility() }
+        }
+        timer.tolerance = 0.2
+        RunLoop.main.add(timer, forMode: .common)
+        accessibilityTimer = timer
     }
 
-    func refresh() { connected = DisplayService.connected(); accessibilityGranted = WindowService.trusted }
+    func refresh() { connected = DisplayService.connected(); refreshAccessibility() }
+
+    func refreshAccessibility() {
+        let trusted = AccessibilityService.isTrusted
+        if accessibilityGranted != trusted { accessibilityGranted = trusted }
+    }
 
     func suspendHotKeys() { _ = hotKeys.register([]) }
     func restoreHotKeys() { _ = hotKeys.register(configuration.actions) }
@@ -185,7 +199,7 @@ final class AppStore: ObservableObject {
     }
 
     func handleURL(_ url: URL) {
-        guard url.scheme == "screencontrol", url.host == "run", let id = UUID(uuidString: String(url.path.dropFirst())) else {
+        guard url.scheme == AppIdentity.actionScheme, url.host == "run", let id = UUID(uuidString: String(url.path.dropFirst())) else {
             error = "Invalid ScreenControl action link."; return
         }
         let request = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "request" })?.value

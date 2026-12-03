@@ -17,12 +17,19 @@ jobs:
           node-version: '24'
       - name: Test layout logic and Stream Deck bridge
         run: ./script/test.sh
+      - name: Verify isolated development identity
+        run: |
+          ./script/package_app.sh debug
+          test "$(plutil -extract CFBundleIdentifier raw dist/ScreenControlDev.app/Contents/Info.plist)" = "com.matwebapps.ScreenControl.development"
+          test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw dist/ScreenControlDev.app/Contents/Info.plist)" = "screencontrol-dev"
       - name: Build universal app
         run: ./script/package_app.sh release universal
       - name: Verify app architectures and signature
         run: |
           lipo dist/ScreenControl.app/Contents/MacOS/ScreenControl -verify_arch arm64 x86_64
           codesign --verify --strict dist/ScreenControl.app
+          test "$(plutil -extract CFBundleIdentifier raw dist/ScreenControl.app/Contents/Info.plist)" = "com.matwebapps.ScreenControl"
+          test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw dist/ScreenControl.app/Contents/Info.plist)" = "screencontrol"
       - name: Package and validate Stream Deck plugin
         run: ./script/package_plugin.sh
       - name: Package download

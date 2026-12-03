@@ -89,7 +89,7 @@ struct SavedAction: Codable, Identifiable, Equatable {
     var repeatBehavior: RepeatBehavior = .reapply
     var fallbackToMain = true
     var hotKey: KeyBinding?
-    var url: URL { URL(string: "screencontrol://run/\(id.uuidString)")! }
+    var url: URL { URL(string: "\(AppIdentity.actionScheme)://run/\(id.uuidString)")! }
 }
 
 struct Configuration: Codable {

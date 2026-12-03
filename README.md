@@ -29,6 +29,19 @@ The plugin shows a check when the app acknowledges an action and a warning for f
 
 ## Scope and current limits
 
+### Accessibility is enabled, but workspace capture says it is not
+
+macOS authorizes a specific app's code identity, not just its display name. This prototype uses ad-hoc signatures tied to the compiled code, so replacing a build can leave an enabled entry for the previous build. A second copy with the same name can also be confusing.
+
+1. Install the downloaded **ScreenControl.app** in Applications and quit older copies, including any development copy launched from the checkout.
+2. Open that installed app and choose **Workspaces → Already Enabled?** to see its exact running path.
+3. In **System Settings → Privacy & Security → Accessibility**, select the old ScreenControl row and remove it with the minus button. Add the installed app using plus, then enable it. Your saved layouts are not affected.
+4. ScreenControl checks the live macOS permission status every second, including while System Settings or a sheet is open. If macOS requires a restart, quit and reopen the same installed copy.
+
+Use **Show This App in Finder** to locate the exact copy, or **Copy Diagnostics** if access still does not work. Diagnostics include process identity, app path, code requirement, and trust status, but no window titles or layout contents. The app cannot grant itself access, and does not reset permissions or alter the TCC database.
+
+### Other limits
+
 - macOS **14 Sonoma or later**. The plugin requires **Stream Deck 7.1 or later** and uses its bundled Node.js 24 runtime; users do not need Node installed.
 - Display profiles change **positions and primary display**, retaining current resolution, scaling, refresh rate, orientation, and mirroring. The connected display identities and sizes must match the saved setup. Recapture after resolution / orientation changes. Arrangements last for the current login session and can be reapplied later.
 - Connect an iPad with **Sidecar first**; ScreenControl arranges the connected display. Automatic Sidecar connection is not implemented.
@@ -63,7 +76,9 @@ SwiftPM, SwiftUI, AppKit, Core Graphics, Accessibility, and Carbon global hotkey
 ./script/package_plugin.sh            # requires Node 24 + npm/npx
 ```
 
-The Codex Run action invokes `script/build_and_run.sh`. Build scripts keep compiler caches inside the checkout and disable SwiftPM's nested build-tool sandbox to work in managed development environments; this does not change macOS security settings. Builds are staged in ignored `dist/`.
+The Codex Run action invokes `script/build_and_run.sh`. Debug builds now produce **ScreenControlDev.app**, with a separate bundle identifier, `screencontrol-dev` link scheme, and `ScreenControl Dev` support directory. They do not overwrite the installed app or share its Accessibility permission entry, saved layouts, or production Stream Deck actions. Release builds keep the original ScreenControl identity and data directory. This separation prevents local rebuilds from invalidating permissions for the copy used day to day.
+
+Build scripts keep compiler caches inside the checkout and disable SwiftPM's nested build-tool sandbox to work in managed development environments; this does not change macOS security settings. Builds are staged in ignored `dist/`. Set `SCREENCONTROL_OUTPUT_DIR` to package into a separate output directory when preserving an existing local app.
 
 GitHub Actions runs XCTest and Node tests, builds the universal app, verifies both architectures and the ad-hoc signature, validates and packages the plugin with Elgato's official CLI, and uploads the app ZIP and plugin installer. Builds are not automatically published as releases.
 

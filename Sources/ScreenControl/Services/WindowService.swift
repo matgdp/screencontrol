@@ -20,11 +20,10 @@ struct WindowArrangementResult {
 
 @MainActor
 enum WindowService {
-    static var trusted: Bool { AXIsProcessTrusted() }
+    static var trusted: Bool { AccessibilityService.isTrusted }
 
     static func requestAccess() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
+        AccessibilityService.requestAccess()
     }
 
     static func windows() throws -> [LiveWindow] {

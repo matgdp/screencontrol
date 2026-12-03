@@ -3,8 +3,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 MODE="${1:-run}"
-APP_NAME="ScreenControl"
-BUNDLE_ID="com.matwebapps.ScreenControl"
+APP_NAME="ScreenControlDev"
+BUNDLE_ID="com.matwebapps.ScreenControl.development"
 APP_BUNDLE="$ROOT_DIR/dist/$APP_NAME.app"
 case "$MODE" in run|--debug|--logs|--telemetry|--verify|--build-only) ;; *) echo "usage: $0 [--debug|--logs|--telemetry|--verify|--build-only]" >&2; exit 2 ;; esac
 pkill -x "$APP_NAME" >/dev/null 2>&1 || true
