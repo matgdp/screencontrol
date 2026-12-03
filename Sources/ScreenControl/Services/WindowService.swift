@@ -107,7 +107,11 @@ enum WindowService {
     }
 
     static func openApps(_ workspace: Workspace) async {
+        let existing = (try? windows()) ?? []
         for bundle in Set(workspace.windows.map(\.bundleID)).sorted() {
+            // Reapplying must not send Reopen to an app that already has windows.
+            // Missing individual documents/tabs are reported by matching instead.
+            if existing.contains(where: { $0.bundleID == bundle }) { continue }
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { continue }
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = false

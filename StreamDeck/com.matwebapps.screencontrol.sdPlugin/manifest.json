@@ -21,7 +21,7 @@
       "Tooltip": "Choose a saved display action. Keep or revert the 15-second trial in ScreenControl.",
       "Icon": "images/action",
       "Controllers": ["Keypad"],
-      "States": [{ "Image": "images/key", "TitleAlignment": "bottom", "FontSize": "11" }]
+      "States": [{ "Image": "images/key", "TitleAlignment": "bottom", "FontSize": 11 }]
     },
     {
       "UUID": "com.matwebapps.screencontrol.workspace",
@@ -29,7 +29,7 @@
       "Tooltip": "Run a workspace action using its configured repeat-press behavior.",
       "Icon": "images/action",
       "Controllers": ["Keypad"],
-      "States": [{ "Image": "images/key", "TitleAlignment": "bottom", "FontSize": "11" }]
+      "States": [{ "Image": "images/key", "TitleAlignment": "bottom", "FontSize": 11 }]
     }
   ]
 }
