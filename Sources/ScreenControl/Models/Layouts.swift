@@ -45,6 +45,7 @@ struct WindowPlacement: Codable, Identifiable, Equatable {
     var document: String?
     var displayID: String
     var relativeFrame: Frame
+    var chrome: ChromeWindowState? = nil
 }
 
 struct Workspace: Codable, Identifiable, Equatable {

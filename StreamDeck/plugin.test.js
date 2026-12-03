@@ -20,6 +20,8 @@ test('configuration rejects unknown versions and malformed action identifiers', 
     const file = path.join(directory, 'configuration.json');
     await writeFile(file, JSON.stringify({ version: 1, actions: [{ id, name: 'Home', kind: 'displays' }, { id: '../x', name: 'Bad', kind: 'open' }] }));
     assert.equal((await loadActions(file)).length, 1);
+    await writeFile(file, JSON.stringify({ version: 2, actions: [{ id, name: 'Chrome Workspace', kind: 'open' }] }));
+    assert.equal((await loadActions(file)).length, 1);
     await writeFile(file, JSON.stringify({ version: 99, actions: [] }));
     await assert.rejects(loadActions(file), /Unsupported/);
   } finally { await rm(directory, { recursive: true }); }

@@ -11,7 +11,7 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 async function loadActions(file = path.join(root, 'configuration.json')) {
   const config = JSON.parse(await fs.readFile(file, 'utf8'));
-  if (config.version !== 1 || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
+  if (![1, 2].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
   return config.actions.filter(action => uuidPattern.test(action.id) && typeof action.name === 'string' && ['displays', 'arrange', 'open'].includes(action.kind));
 }
 function filterActions(actions, kind) {

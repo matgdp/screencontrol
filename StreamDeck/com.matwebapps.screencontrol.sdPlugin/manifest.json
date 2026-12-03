@@ -4,7 +4,7 @@
   "Name": "ScreenControl",
   "Author": "MAT Web Applications",
   "Description": "Apply saved display arrangements and workspace actions on your Mac.",
-  "Version": "0.1.0.0",
+  "Version": "0.2.0.0",
   "SDKVersion": 2,
   "CodePath": "bin/plugin.js",
   "Icon": "images/plugin",

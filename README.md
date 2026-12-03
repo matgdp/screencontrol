@@ -6,6 +6,7 @@ A native macOS app for saved display arrangements, workspace window layouts, and
 
 - **Displays:** capture connected monitors, drag colored screen rectangles to arrange them, choose a primary display, and save multiple setups. No virtual desk.
 - **Workspaces:** capture ordinary app windows, select which belong to a workspace, and restore their positions and sizes across displays.
+- **Chrome tabs and profiles:** capture every tab in each normal Chrome window, including tab order and the active tab. Choose which tabs to include and which Chrome profile to use when reopening. Open Workspace adds missing tabs or recreates the saved browser window; Arrange only positions existing windows.
 - **Actions:** create separately named actions for a display setup, arranging existing windows, or opening and arranging a workspace. Each can have its own global keyboard shortcut.
 - **Repeat press:** choose Reapply, Show/Minimize, Open/Close Windows, or Open/Quit Apps for each workspace action. Reapply is the default. Quit Apps requires an explicit acknowledgement because unrelated windows in those apps can close too.
 - **Stream Deck:** companion plugin with separate Display Setup and Workspace actions and a saved-action dropdown. Works with keys on Stream Deck and Stream Deck +.
@@ -21,11 +22,22 @@ The first press of a workspace action applies the layout. Closing or quitting on
 3. Open the app. This prototype is ad-hoc signed, not Developer ID signed or notarized; macOS may require approval in **System Settings → Privacy & Security**.
 4. For workspace control, allow ScreenControl in **Privacy & Security → Accessibility**. Monitor arrangement does not require that permission. No Screen Recording permission is requested.
 5. In **Displays**, capture and save each monitor setup. Applying a setup starts a **15-second trial**: choose **Keep** in the window or menu bar, or the app restores the old positions.
-6. Arrange your app windows, choose **Workspaces → Capture Windows**, select the windows you want, and save.
+6. Arrange your app windows, choose **Workspaces → Capture Workspace → All App Windows + Chrome Tabs**, select the windows/tabs you want, and save. **Chrome Windows & Tabs Only** can capture Chrome without requiring Accessibility access. Chrome tab access requires its own Automation permission.
 7. In **Actions**, create named actions and optional keyboard shortcuts. Shortcuts must include Command or Control; conflicts are reported. ScreenControl must remain running for global hotkeys. Action links can launch the app.
 8. Double-click the `.streamDeckPlugin` installer. In Stream Deck, find **ScreenControl**, drag **Display Setup** or **Workspace** onto a key, and choose a saved action. Click **Refresh Actions** after adding or renaming actions. Button titles and icons can be customized in Stream Deck.
 
 The plugin shows a check when the app acknowledges an action and a warning for failures, partial window arrangements, or a missing acknowledgement. For display actions, the check means the trial started; you still need to choose Keep. App launch delivery alone is not reported as success.
+
+## Chrome capture and restoration
+
+- Capture reads the full ordered `tabs` collection for **every normal Chrome window**, across open profiles; it does not switch through active tabs. Expand a Chrome window in the editor to inspect and select individual tab titles and URLs. Incognito windows are excluded.
+- Allow ScreenControl to control Google Chrome when macOS asks, or in **Privacy & Security → Automation**. This is separate from Accessibility. No extension, remote-debugging port, or Chrome **Allow JavaScript from Apple Events** setting is needed.
+- The **Reopen with profile** selector uses Chrome's local profile names and directory identifiers. If the profile can be identified from the window title, it is preselected; ambiguous profiles require your selection. ScreenControl does not guess a profile based on website titles or use the default profile silently.
+- Existing windows are identified by their Chrome window ID and browser process session, so switching the active tab does not lose the window. After a browser restart, a window is reused only when its profile and saved tabs identify it unambiguously. Otherwise the action reports the ambiguity instead of moving or closing an arbitrary window.
+- **Open and arrange workspace** restores only missing saved URLs, retaining extra tabs you opened yourself. Intentional duplicate URLs retain their saved count. It restores the saved active tab; it does not close/reorder unrelated existing tabs. A newly recreated window receives the saved tab order.
+- Chrome profiles are opened using the selected installed profile. Capture is a URL list, not a full browser session backup: tab history, forms, tab groups, pinned state, and authenticated page state are not serialized. URLs requiring sign-in still use the selected profile's existing cookies.
+- Temporary URLs such as `blob:`, `data:`, and `javascript:` are shown in the capture but are not executed on restore; the action reports them. Missing tabs in an Arrange-only action are not reopened.
+- Workspaces captured before 0.2.0 have only window geometry. **Recapture** them to add all-tab data. The saved display setups remain compatible. Configurations containing browser tab data use schema 2 to prevent older apps silently overwriting it; install the matching 0.2.0 Stream Deck plugin as well.
 
 ## Scope and current limits
 
@@ -47,7 +59,7 @@ Use **Show This App in Finder** to locate the exact copy, or **Copy Diagnostics*
 - Connect an iPad with **Sidecar first**; ScreenControl arranges the connected display. Automatic Sidecar connection is not implemented.
 - Recognized-monitor automatic switching and workspace variants per monitor combination are future work. This version uses explicit actions.
 - Ordinary windows only. Full-screen windows, Spaces creation / movement, and app-specific floating panels are excluded. Accessibility support and minimum window sizes vary by app.
-- Open Workspace launches the saved apps and waits briefly for windows. It does **not** recreate individual tabs, documents, or browser profiles. Multiple indistinguishable windows may be skipped. Missing apps/windows and unsupported changes are reported in the status line.
+- Open Workspace launches saved apps and restores Chrome tabs/profiles as described above. Other apps' documents are not reopened. Multiple indistinguishable windows may be skipped. Missing apps/windows and unsupported changes are reported in the status line.
 - Window positions use proportions of the usable display area. A per-action option moves windows to the primary display if their saved screen is missing; disabling it leaves those windows alone.
 - Close/quit behavior checks live windows, and reapplying after an app restart starts with arrangement again. Window minimize state and closed documents are not part of arrangement undo.
 - Keep/Revert is app-managed. Normal Quit reverts a pending trial; an app crash or force-quit during the trial can leave the trial arrangement in place. Use System Settings → Displays if recovery is needed.
@@ -55,7 +67,7 @@ Use **Show This App in Finder** to locate the exact copy, or **Copy Diagnostics*
 
 ## Data and privacy
 
-All app data stays on the Mac at `~/Library/Application Support/ScreenControl/configuration.json`. It contains display identifiers, app bundle identifiers, window titles, optional document identifiers, geometry, and action settings. The plugin reads this file locally and opens only UUID-based ScreenControl action links. Per-request acknowledgement files are local and expire after a day. There is no telemetry, cloud account, or external web service.
+All app data stays on the Mac at `~/Library/Application Support/ScreenControl/configuration.json`. It contains display identifiers, app bundle identifiers, window titles, optional document identifiers, geometry, Chrome tab titles/URLs and profile selection, and action settings. The plugin reads this file locally and opens only UUID-based ScreenControl action links. Per-request acknowledgement files are local and expire after a day. There is no telemetry or cloud account. Browser capture sends no data to an external service; restoring a URL naturally loads that website in Chrome.
 
 Do not commit your configuration file: window titles and document identifiers can contain private information. An unreadable or newer configuration is preserved and saving is disabled rather than silently overwriting it.
 

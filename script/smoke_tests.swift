@@ -44,6 +44,24 @@ struct SmokeTests {
         let config = Configuration(actions: [action])
         let decoded = try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(config))
         check(decoded.actions == config.actions, "configuration roundtrip preserves action identity")
+        let savedTabs = ["https://example.com/a", "https://example.com/a", "https://example.com/b"]
+        let existingTabs = ["https://example.com/a", "https://example.com/extra"]
+        let missingTabs = ChromeTabPlan.missing(saved: savedTabs, existing: existingTabs)
+        check(missingTabs == ["https://example.com/a", "https://example.com/b"], "intentional duplicate tabs retain their saved count")
+        check(ChromeTabPlan.missing(saved: savedTabs, existing: existingTabs + missingTabs).isEmpty, "repeat restoration does not create duplicates")
+        check(ChromeTabPlan.matchedIndices(saved: savedTabs, existing: existingTabs + missingTabs) == [0, 2, 3], "active-tab lookup distinguishes duplicate URLs")
+        check(!ChromeTabPlan.isRestorable("javascript:alert(1)") && !ChromeTabPlan.isRestorable("data:text/html,test") && !ChromeTabPlan.isRestorable("blob:https://example.com/abc"), "captured script and temporary URLs are never executed")
+        check(ChromeTabPlan.isRestorable("chrome://newtab/") && ChromeTabPlan.isRestorable("https://example.com/a?b=c#d"), "normal and new-tab URLs restore")
+        let tabState = ChromeWindowState(source: ChromeWindowHandle(session: "test", windowID: 1), tabs: [ChromeTab(title: "One", url: "https://example.com/1"), ChromeTab(title: "Two", url: "https://example.com/2")], activeTabIndex: 1, profileDirectory: "Profile 1", profileName: "Work")
+        let decodedState = try JSONDecoder().decode(ChromeWindowState.self, from: JSONEncoder().encode(tabState))
+        check(decodedState == tabState && decodedState.tabs.count == 2, "all tabs and profile survive save and reload")
+        let oldJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(target)) as! [String: Any]
+        let oldPlacement = try JSONDecoder().decode(WindowPlacement.self, from: JSONSerialization.data(withJSONObject: oldJSON.filter { $0.key != "chrome" }))
+        check(oldPlacement.chrome == nil, "existing workspace data remains compatible")
+        check(!ChromeProfileCatalog.validDirectory("../outside") && !ChromeProfileCatalog.validDirectory("Profile/1"), "profile selectors reject paths outside Chrome data")
+        let catalog = [ChromeProfile(id: "Default", name: "Personal"), ChromeProfile(id: "Profile 1", name: "Work")]
+        check(ChromeProfileCatalog.inferredProfile(title: "Page - Google Chrome - Work", profiles: catalog)?.id == "Profile 1", "profile inference uses the explicit title suffix")
+        check(ChromeProfileCatalog.inferredProfile(title: "Work website - Google Chrome", profiles: catalog) == nil, "website titles cannot guess a Chrome profile")
         print("\(passed) Swift smoke checks passed")
     }
 }
