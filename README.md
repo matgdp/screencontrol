@@ -66,6 +66,10 @@ Use **Show This App in Finder** to locate the exact copy, or **Copy Diagnostics*
 - Keep/Revert is app-managed. Normal Quit reverts a pending trial; an app crash or force-quit during the trial can leave the trial arrangement in place. Use System Settings → Displays if recovery is needed.
 - Stream Deck button operation on physical hardware and actual display reconfiguration still need an on-device acceptance test. No automatic monitor or app rearrangement happens just by launching ScreenControl.
 
+## Menu-bar mode
+
+ScreenControl runs in the menu bar by default, without a Dock or Command-Tab entry. Choose **Open ScreenControl** from its menu-bar icon to edit layouts; closing the editor keeps Stream Deck and keyboard shortcuts running. Enable **Show in Dock** in the menu bar or **Settings → Appearance** for a regular Dock icon. This preference applies immediately and is remembered on this Mac. **Quit ScreenControl** in the menu bar stops the app.
+
 ## Action links
 
 Stream Deck and action links run in the background, including when the editor is closed or the app needs to start. Open ScreenControl from the Dock or menu bar to edit layouts. Display trials still require Keep from the menu bar within 15 seconds; otherwise they revert. The menu bar shows the most recent status or error.

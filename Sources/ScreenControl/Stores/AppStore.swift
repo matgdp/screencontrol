@@ -4,6 +4,12 @@ import SwiftUI
 @MainActor
 final class AppStore: ObservableObject {
     static let shared = AppStore()
+    @Published var showInDock = UserDefaults.standard.bool(forKey: "showInDock") {
+        didSet {
+            UserDefaults.standard.set(showInDock, forKey: "showInDock")
+            NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
+        }
+    }
     @Published var configuration = Configuration()
     @Published var connected: [DisplayInfo] = []
     @Published var status = "Ready"
