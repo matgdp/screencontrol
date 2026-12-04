@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.matwebapps.screencontrol",
+  "Name": "ScreenControl",
+  "Author": "MAT Web Applications",
+  "Description": "Apply saved display arrangements and workspace actions on your Mac.",
+  "Version": "0.2.0.0",
+  "SDKVersion": 2,
+  "CodePath": "bin/plugin.js",
+  "Icon": "images/plugin",
+  "Category": "ScreenControl",
+  "CategoryIcon": "images/category",
+  "Nodejs": { "Version": "24" },
+  "OS": [{ "Platform": "mac", "MinimumVersion": "14.0" }],
+  "Software": { "MinimumVersion": "7.1" },
+  "PropertyInspectorPath": "ui/index.html",
+  "Actions": [
+    {
+      "UUID": "com.matwebapps.screencontrol.displays",
+      "Name": "Display Setup",
+      "Tooltip": "Choose a saved display action. Keep or revert the 15-second trial in ScreenControl.",
+      "Icon": "images/action",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "images/key", "TitleAlignment": "bottom", "FontSize": 11 }]
+    },
+    {
+      "UUID": "com.matwebapps.screencontrol.workspace",
+      "Name": "Workspace",
+      "Tooltip": "Run a workspace action using its configured repeat-press behavior.",
+      "Icon": "images/action",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "images/key", "TitleAlignment": "bottom", "FontSize": 11 }]
+    }
+  ]
+}

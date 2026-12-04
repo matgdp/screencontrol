@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScreenControl</title>
+  <style>
+    :root { color-scheme: dark; font: 12px -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { margin: 16px; color: #dedede; background: #2d2d2d; }
+    label { display: block; margin-bottom: 8px; }
+    select { width: 100%; padding: 7px; }
+    button { margin-top: 12px; padding: 6px 10px; }
+    p { line-height: 1.5; color: #b5b5b5; }
+    #error { color: #ffbe7d; }
+  </style>
+</head>
+<body>
+  <label for="actions">Saved ScreenControl action</label>
+  <select id="actions"><option value="">Choose an action…</option></select>
+  <button id="refresh">Refresh Actions</button>
+  <p id="behavior"></p><p id="error" role="status"></p>
+  <p>Manage actions and repeat-press behavior in ScreenControl. Display changes start a 15-second trial; choose Keep in the app or menu bar.</p>
+  <script src="inspector.js"></script>
+</body>
+</html>

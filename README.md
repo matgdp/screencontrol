@@ -1,1 +1,104 @@
-# screencontrol
+# ScreenControl
+
+A native macOS app for saved display arrangements, workspace window layouts, and independent keyboard / Stream Deck actions.
+
+## First version
+
+- **Displays:** capture connected monitors, drag colored screen rectangles to arrange them, choose a primary display, and save multiple setups. No virtual desk.
+- **Workspaces:** capture ordinary app windows, select which belong to a workspace, and restore their positions and sizes across displays.
+- **Chrome tabs and profiles:** capture every tab in each normal Chrome window, including tab order and the active tab. Choose which tabs to include and which Chrome profile to use when reopening. Open Workspace adds missing tabs or recreates the saved browser window; Arrange only positions existing windows.
+- **Actions:** create separately named actions for a display setup, arranging existing windows, or opening and arranging a workspace. Each can have its own global keyboard shortcut.
+- **Repeat press:** choose Reapply, Show/Minimize, Open/Close Windows, or Open/Quit Apps for each workspace action. Reapply is the default. Quit Apps requires an explicit acknowledgement because unrelated windows in those apps can close too.
+- **Stream Deck:** companion plugin with separate Display Setup and Workspace actions and a saved-action dropdown. Works with keys on Stream Deck and Stream Deck +.
+- **Apple Shortcuts:** copy an action's `screencontrol://run/<action-id>` link and use **Open URLs** in the Shortcuts app. Native App Intents discovery is not included yet.
+- **Undo Window Arrangement:** restores positions of affected existing windows. It does not reopen closed documents or undo app termination.
+
+The first press of a workspace action applies the layout. Closing or quitting on a later press requires both a previous successful application in this app session and matching live workspace windows. Manually closed windows cause the next press to take the apply/open path. Ambiguous window titles are skipped rather than selecting an arbitrary window, and close/quit uses stricter matching than ordinary arrangement. ScreenControl never force-quits apps or dismisses save prompts.
+
+## Install and use
+
+1. Download the latest successful **ScreenControl-macOS** artifact from [GitHub Actions](https://github.com/matgdp/screencontrol/actions/workflows/build.yml).
+2. Extract `ScreenControl-universal.zip` and move **ScreenControl.app** to Applications. The workflow builds for both Apple silicon and Intel.
+3. Open the app. This prototype is ad-hoc signed, not Developer ID signed or notarized; macOS may require approval in **System Settings → Privacy & Security**.
+4. For workspace control, allow ScreenControl in **Privacy & Security → Accessibility**. Monitor arrangement does not require that permission. No Screen Recording permission is requested.
+5. In **Displays**, capture and save each monitor setup. Applying a setup starts a **15-second trial**: choose **Keep** in the window or menu bar, or the app restores the old positions.
+6. Arrange your app windows, choose **Workspaces → Capture Workspace → All App Windows + Chrome Tabs**, select the windows/tabs you want, and save. **Chrome Windows & Tabs Only** can capture Chrome without requiring Accessibility access. Chrome tab access requires its own Automation permission.
+7. In **Actions**, create named actions and optional keyboard shortcuts. Shortcuts must include Command or Control; conflicts are reported. ScreenControl must remain running for global hotkeys. Action links can launch the app.
+8. Double-click the `.streamDeckPlugin` installer. In Stream Deck, find **ScreenControl**, drag **Display Setup** or **Workspace** onto a key, and choose a saved action. Click **Refresh Actions** after adding or renaming actions. Button titles and icons can be customized in Stream Deck.
+
+The plugin shows a check when the app acknowledges an action and a warning for failures, partial window arrangements, or a missing acknowledgement. For display actions, the check means the trial started; you still need to choose Keep. App launch delivery alone is not reported as success.
+
+## Chrome capture and restoration
+
+- Capture reads the full ordered `tabs` collection for **every normal Chrome window**, across open profiles; it does not switch through active tabs. Expand a Chrome window in the editor to inspect and select individual tab titles and URLs. Incognito windows are excluded.
+- Allow ScreenControl to control Google Chrome when macOS asks, or in **Privacy & Security → Automation**. This is separate from Accessibility. No extension, remote-debugging port, or Chrome **Allow JavaScript from Apple Events** setting is needed.
+- The **Reopen with profile** selector uses Chrome's local profile names and directory identifiers. If the profile can be identified from the window title, it is preselected; ambiguous profiles require your selection. ScreenControl does not guess a profile based on website titles or use the default profile silently.
+- Existing windows are identified by their Chrome window ID and browser process session, so switching the active tab does not lose the window. After a browser restart, a window is reused only when its profile and saved tabs identify it unambiguously. Otherwise the action reports the ambiguity instead of moving or closing an arbitrary window.
+- **Open and arrange workspace** restores only missing saved URLs, retaining extra tabs you opened yourself. Intentional duplicate URLs retain their saved count. It restores the saved active tab; it does not close/reorder unrelated existing tabs. A newly recreated window receives the saved tab order.
+- Chrome profiles are opened using the selected installed profile. Capture is a URL list, not a full browser session backup: tab history, forms, tab groups, pinned state, and authenticated page state are not serialized. URLs requiring sign-in still use the selected profile's existing cookies.
+- Temporary URLs such as `blob:`, `data:`, and `javascript:` are shown in the capture but are not executed on restore; the action reports them. Missing tabs in an Arrange-only action are not reopened.
+- Workspaces captured before 0.2.0 have only window geometry. **Recapture** them to add all-tab data. The saved display setups remain compatible. Configurations containing browser tab data use schema 2 to prevent older apps silently overwriting it; install the matching 0.2.0 Stream Deck plugin as well.
+
+## Scope and current limits
+
+### Accessibility is enabled, but workspace capture says it is not
+
+macOS authorizes a specific app's code identity, not just its display name. This prototype uses ad-hoc signatures tied to the compiled code, so replacing a build can leave an enabled entry for the previous build. A second copy with the same name can also be confusing.
+
+1. Install the downloaded **ScreenControl.app** in Applications and quit older copies, including any development copy launched from the checkout.
+2. Open that installed app and choose **Workspaces → Already Enabled?** to see its exact running path.
+3. In **System Settings → Privacy & Security → Accessibility**, select the old ScreenControl row and remove it with the minus button. Add the installed app using plus, then enable it. Your saved layouts are not affected.
+4. ScreenControl checks the live macOS permission status every second, including while System Settings or a sheet is open. If macOS requires a restart, quit and reopen the same installed copy.
+
+Use **Show This App in Finder** to locate the exact copy, or **Copy Diagnostics** if access still does not work. Diagnostics include process identity, app path, code requirement, and trust status, but no window titles or layout contents. The app cannot grant itself access, and does not reset permissions or alter the TCC database.
+
+### Other limits
+
+- macOS **14 Sonoma or later**. The plugin requires **Stream Deck 7.1 or later** and uses its bundled Node.js 24 runtime; users do not need Node installed.
+- Display profiles change **positions and primary display**, retaining current resolution, scaling, refresh rate, orientation, and mirroring. The connected display identities and sizes must match the saved setup. Recapture after resolution / orientation changes. Arrangements last for the current login session and can be reapplied later.
+- Connect an iPad with **Sidecar first**; ScreenControl arranges the connected display. Automatic Sidecar connection is not implemented.
+- Recognized-monitor automatic switching and workspace variants per monitor combination are future work. This version uses explicit actions.
+- Ordinary windows only. Full-screen windows, Spaces creation / movement, and app-specific floating panels are excluded. Accessibility support and minimum window sizes vary by app.
+- Open Workspace launches saved apps and restores Chrome tabs/profiles as described above. Other apps' documents are not reopened. Multiple indistinguishable windows may be skipped. Missing apps/windows and unsupported changes are reported in the status line.
+- Window positions use proportions of the usable display area. A per-action option moves windows to the primary display if their saved screen is missing; disabling it leaves those windows alone.
+- Close/quit behavior checks live windows, and reapplying after an app restart starts with arrangement again. Window minimize state and closed documents are not part of arrangement undo.
+- Keep/Revert is app-managed. Normal Quit reverts a pending trial; an app crash or force-quit during the trial can leave the trial arrangement in place. Use System Settings → Displays if recovery is needed.
+- Stream Deck button operation on physical hardware and actual display reconfiguration still need an on-device acceptance test. No automatic monitor or app rearrangement happens just by launching ScreenControl.
+
+## Data and privacy
+
+All app data stays on the Mac at `~/Library/Application Support/ScreenControl/configuration.json`. It contains display identifiers, app bundle identifiers, window titles, optional document identifiers, geometry, Chrome tab titles/URLs and profile selection, and action settings. The plugin reads this file locally and opens only UUID-based ScreenControl action links. Per-request acknowledgement files are local and expire after a day. There is no telemetry or cloud account. Browser capture sends no data to an external service; restoring a URL naturally loads that website in Chrome.
+
+Do not commit your configuration file: window titles and document identifiers can contain private information. An unreadable or newer configuration is preserved and saving is disabled rather than silently overwriting it.
+
+## Development
+
+SwiftPM, SwiftUI, AppKit, Core Graphics, Accessibility, and Carbon global hotkeys; no third-party Swift dependencies. Sources are split into App, Models, Stores, Services, Views, and Support. The Stream Deck bridge uses Node built-ins and the Stream Deck WebSocket protocol, with no runtime npm dependencies.
+
+```sh
+./script/build_and_run.sh             # build a real .app bundle and launch
+./script/build_and_run.sh --verify    # launch and verify the process
+./script/build_and_run.sh --build-only
+./script/build_and_run.sh --debug     # launch in LLDB
+./script/build_and_run.sh --logs
+./script/build_and_run.sh --telemetry
+./script/test.sh                      # XCTest + Node tests; full Xcode required
+./script/smoke_test.sh                # same core behavior checks with Command Line Tools
+./script/package_app.sh release universal
+./script/package_plugin.sh            # requires Node 24 + npm/npx
+```
+
+The Codex Run action invokes `script/build_and_run.sh`. Debug builds now produce **ScreenControlDev.app**, with a separate bundle identifier, `screencontrol-dev` link scheme, and `ScreenControl Dev` support directory. They do not overwrite the installed app or share its Accessibility permission entry, saved layouts, or production Stream Deck actions. Release builds keep the original ScreenControl identity and data directory. This separation prevents local rebuilds from invalidating permissions for the copy used day to day.
+
+Build scripts keep compiler caches inside the checkout and disable SwiftPM's nested build-tool sandbox to work in managed development environments; this does not change macOS security settings. Builds are staged in ignored `dist/`. Set `SCREENCONTROL_OUTPUT_DIR` to package into a separate output directory when preserving an existing local app.
+
+GitHub Actions runs XCTest and Node tests, builds the universal app, verifies both architectures and the ad-hoc signature, validates and packages the plugin with Elgato's official CLI, and uploads the app ZIP and plugin installer. Builds are not automatically published as releases.
+
+## Acceptance checks
+
+- Save two connected-display setups; apply each, exercise Keep and the timed Revert, and verify the primary screen.
+- Save a workspace containing two different windows from one app; test exact matching and report skipped ambiguous windows.
+- Exercise every repeat option; manually close one saved window between presses and verify it takes the restore path.
+- Check unsaved-document prompts remain visible for Close and Quit. Check unrelated app windows are untouched by Arrange and Close.
+- Disconnect a saved monitor and test the primary-display fallback option. Reconnect Sidecar before testing iPad layouts.
+- Install the plugin, assign distinct actions to separate keys, and verify acknowledgements and missing-action warnings on actual hardware.
