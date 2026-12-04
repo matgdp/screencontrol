@@ -22,6 +22,8 @@ jobs:
           ./script/package_app.sh debug
           test "$(plutil -extract CFBundleIdentifier raw dist/ScreenControlDev.app/Contents/Info.plist)" = "com.matwebapps.ScreenControl.development"
           test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw dist/ScreenControlDev.app/Contents/Info.plist)" = "screencontrol-dev"
+          test "$(plutil -extract CFBundleIconFile raw dist/ScreenControlDev.app/Contents/Info.plist)" = "AppIcon.icns"
+          cmp Assets/AppIcon.icns dist/ScreenControlDev.app/Contents/Resources/AppIcon.icns
       - name: Build universal app
         run: ./script/package_app.sh release universal
       - name: Verify app architectures and signature
@@ -30,6 +32,8 @@ jobs:
           codesign --verify --strict dist/ScreenControl.app
           test "$(plutil -extract CFBundleIdentifier raw dist/ScreenControl.app/Contents/Info.plist)" = "com.matwebapps.ScreenControl"
           test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw dist/ScreenControl.app/Contents/Info.plist)" = "screencontrol"
+          test "$(plutil -extract CFBundleIconFile raw dist/ScreenControl.app/Contents/Info.plist)" = "AppIcon.icns"
+          cmp Assets/AppIcon.icns dist/ScreenControl.app/Contents/Resources/AppIcon.icns
       - name: Package and validate Stream Deck plugin
         run: ./script/package_plugin.sh
       - name: Package download
