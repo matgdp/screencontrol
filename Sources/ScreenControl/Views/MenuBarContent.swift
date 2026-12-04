@@ -42,6 +42,7 @@ struct MenuBarContent: View {
         Button("Undo Window Arrangement") { store.undoWindows() }
             .disabled(store.previousWindows == nil || busy)
         SettingsLink()
+        Toggle("Show in Dock", isOn: $store.showInDock)
         Button("Quit ScreenControl") { NSApp.terminate(nil) }
     }
 }

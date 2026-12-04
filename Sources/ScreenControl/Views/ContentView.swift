@@ -52,6 +52,10 @@ struct SettingsView: View {
     @ObservedObject var store: AppStore
     var body: some View {
         Form {
+            Section("Appearance") {
+                Toggle("Show in Dock", isOn: $store.showInDock)
+                Text("When off, ScreenControl stays in the menu bar. Use its menu-bar icon to open the editor or quit. Closing the editor keeps shortcuts running.").foregroundStyle(.secondary)
+            }
             Section("Window control") {
                 AccessibilityAccessView(store: store)
                 Text("ScreenControl uses Accessibility to read window titles and move, resize, minimize, or close the windows you select. Layouts stay on this Mac.").foregroundStyle(.secondary)
@@ -60,6 +64,6 @@ struct SettingsView: View {
                 Text("Create actions in ScreenControl, then select them in the companion Stream Deck plugin. For Apple Shortcuts, copy an action link and use the Open URLs action.")
                 Text("Display changes require Keep within 15 seconds. Sidecar must already be connected. ScreenControl does not change display resolution, orientation, mirroring, or Spaces in this version.").foregroundStyle(.secondary)
             }
-        }.formStyle(.grouped).frame(width: 650, height: 480)
+        }.formStyle(.grouped).frame(width: 650, height: 560)
     }
 }
