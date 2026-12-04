@@ -3,11 +3,10 @@ import SwiftUI
 
 struct MenuBarContent: View {
     @ObservedObject var store: AppStore
-    @Environment(\.openWindow) private var openWindow
     private var busy: Bool { store.isRunning || store.trialSeconds > 0 }
 
     var body: some View {
-        Button("Open ScreenControl") { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
+        Button("Open ScreenControl") { AppDelegate.current?.showMainWindow() }
         Divider()
         Menu("Apply Display Setup") {
             if store.configuration.displayLayouts.isEmpty { Text("No saved display setups") }
@@ -39,6 +38,7 @@ struct MenuBarContent: View {
             Button("Revert Displays (\(store.trialSeconds)s)") { store.revertDisplays() }
         }
         Divider()
+        Text(String((store.error ?? store.status).prefix(80)))
         Button("Undo Window Arrangement") { store.undoWindows() }
             .disabled(store.previousWindows == nil || busy)
         SettingsLink()

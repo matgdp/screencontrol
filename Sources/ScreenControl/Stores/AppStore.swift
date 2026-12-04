@@ -186,7 +186,6 @@ final class AppStore: ObservableObject {
                 if action.kind == .displays {
                     guard let layout = configuration.displayLayouts.first(where: { $0.id == action.targetID }) else { throw ScreenControlError.message("The display setup is missing.") }
                     try previewDisplays(layout.displays)
-                    NSApp.activate(ignoringOtherApps: true)
                 } else {
                     guard let workspace = configuration.workspaces.first(where: { $0.id == action.targetID }) else { throw ScreenControlError.message("The workspace is missing.") }
                     let hasChrome = workspace.windows.contains { $0.chrome != nil }
