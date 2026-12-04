@@ -68,6 +68,8 @@ Use **Show This App in Finder** to locate the exact copy, or **Copy Diagnostics*
 
 ## Action links
 
+Stream Deck and action links run in the background, including when the editor is closed or the app needs to start. Open ScreenControl from the Dock or menu bar to edit layouts. Display trials still require Keep from the menu bar within 15 seconds; otherwise they revert. The menu bar shows the most recent status or error.
+
 The menu bar and Stream Deck use the same execution path as keyboard shortcuts. Direct links also work from Apple Shortcuts or other launchers:
 
 - `screencontrol://display/<display-setup-id>` — start the display trial.
