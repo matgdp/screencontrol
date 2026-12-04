@@ -14,12 +14,27 @@ async function loadActions(file = path.join(root, 'configuration.json')) {
   if (![1, 2].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
   return config.actions.filter(action => uuidPattern.test(action.id) && typeof action.name === 'string' && ['displays', 'arrange', 'open'].includes(action.kind));
 }
+async function loadCommands(file = path.join(root, 'configuration.json')) {
+  const config = JSON.parse(await fs.readFile(file, 'utf8'));
+  if (![1, 2].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
+  const valid = item => uuidPattern.test(item.id) && typeof item.name === 'string';
+  const presets = (items, route, kind, group) => (items || []).filter(valid).map(item => ({
+    id: item.id, key: `${route}:${item.id}`, name: item.name, route, kind, group, repeatBehavior: 'reapply'
+  }));
+  return [
+    ...presets(config.displayLayouts, 'display', 'displays', 'Display Setups'),
+    ...presets(config.workspaces, 'workspace', 'open', 'Open Workspace'),
+    ...presets(config.workspaces, 'arrange', 'arrange', 'Arrange Existing Windows'),
+    ...config.actions.filter(item => valid(item) && ['displays', 'arrange', 'open'].includes(item.kind))
+      .map(item => ({ ...item, key: item.id, route: 'run', group: 'Saved Actions' }))
+  ];
+}
 function filterActions(actions, kind) {
   return actions.filter(action => kind.endsWith('.displays') ? action.kind === 'displays' : action.kind !== 'displays');
 }
-function actionURL(id, request) {
-  if (!uuidPattern.test(id) || !uuidPattern.test(request)) throw new Error('Invalid action identifier');
-  return `screencontrol://run/${id}?request=${request}`;
+function actionURL(id, request, route = 'run') {
+  if (!uuidPattern.test(id) || !uuidPattern.test(request) || !['run', 'display', 'workspace', 'arrange'].includes(route)) throw new Error('Invalid action identifier');
+  return `screencontrol://${route}/${id}?request=${request}`;
 }
 
 function start(argv = process.argv.slice(2)) {
@@ -37,25 +52,26 @@ function start(argv = process.argv.slice(2)) {
       if (data.event === 'willDisappear') settings.delete(data.context);
       if (data.event === 'sendToPlugin' && data.payload?.command === 'listActions') {
         try {
-          const actions = filterActions(await loadActions(), data.action).map(({ id, name, repeatBehavior }) => ({ id, name, repeatBehavior }));
+          const actions = filterActions(await loadCommands(), data.action);
           send('sendToPropertyInspector', data.context, { actions });
-        } catch { send('sendToPropertyInspector', data.context, { actions: [], error: 'Open ScreenControl and save an action first, then click Refresh.' }); }
+        } catch { send('sendToPropertyInspector', data.context, { actions: [], error: 'Open ScreenControl and save a setup or workspace, then click Refresh.' }); }
       }
       if (data.event !== 'keyDown' || busy.has(data.context)) return;
       busy.add(data.context);
       try {
-        const id = data.payload?.settings?.actionID || settings.get(data.context)?.actionID;
-        const action = filterActions(await loadActions(), data.action).find(item => item.id === id);
+        const selected = data.payload?.settings || settings.get(data.context) || {};
+        const key = selected.commandKey || selected.actionID;
+        const action = filterActions(await loadCommands(), data.action).find(item => item.key === key);
         if (!action) throw new Error('Select an existing ScreenControl action');
         const request = randomUUID().toUpperCase();
-        await exec('/usr/bin/open', ['-g', actionURL(action.id, request)]);
+        await exec('/usr/bin/open', ['-g', actionURL(action.id, request, action.route)]);
         // Acknowledgement comes from the app; opening a URL alone is not success.
         for (let attempt = 0; attempt < 300; attempt++) {
           await new Promise(resolve => setTimeout(resolve, 100));
           let receipt;
           const file = path.join(root, 'receipts', `${request}.json`);
           try { receipt = JSON.parse(await fs.readFile(file, 'utf8')); } catch { continue; }
-          if (receipt.request !== request || receipt.action !== action.id) continue;
+          if (receipt.request !== request || receipt.action?.toUpperCase() !== action.id.toUpperCase()) continue;
           await fs.unlink(file).catch(() => {});
           send(receipt.success ? 'showOk' : 'showAlert', data.context);
           return;
@@ -70,5 +86,5 @@ function start(argv = process.argv.slice(2)) {
   socket.addEventListener('error', error => console.error('Stream Deck connection:', error.message));
 }
 
-module.exports = { loadActions, filterActions, actionURL, start };
+module.exports = { loadActions, loadCommands, filterActions, actionURL, start };
 if (require.main === module) start();

@@ -157,7 +157,23 @@ final class AppStore: ObservableObject {
     }
 
     func run(_ id: UUID, requestID: String? = nil) {
-        guard let action = configuration.actions.first(where: { $0.id == id }) else { error = "This action no longer exists."; return }
+        guard let action = configuration.actions.first(where: { $0.id == id }) else {
+            error = "This action no longer exists."
+            receipt(id, requestID, success: false, message: error!); return
+        }
+        perform(action, requestID: requestID)
+    }
+
+    func applyDisplaySetup(_ id: UUID, requestID: String? = nil) {
+        perform(SavedAction(id: id, name: "Apply display setup", kind: .displays, targetID: id), requestID: requestID)
+    }
+
+    func launchWorkspace(_ id: UUID, openMissing: Bool = true, requestID: String? = nil) {
+        perform(SavedAction(id: id, name: "Apply workspace", kind: openMissing ? .open : .arrange, targetID: id), requestID: requestID)
+    }
+
+    private func perform(_ action: SavedAction, requestID: String?) {
+        let id = action.id
         guard !isRunning, trialSeconds == 0 else {
             status = "Finish the current action or display trial first."
             receipt(id, requestID, success: false, message: status); return
@@ -199,7 +215,8 @@ final class AppStore: ObservableObject {
                         let result = try WindowService.arrange(workspace, fallback: action.fallbackToMain)
                         status = result.message + (chromeWarnings.isEmpty ? "" : " " + chromeWarnings.joined(separator: "; "))
                         succeeded = result.succeeded && chromeWarnings.isEmpty
-                        if succeeded { appliedActions.insert(id) } else { appliedActions.remove(id) }
+                        if succeeded && action.repeatBehavior != .reapply { appliedActions.insert(id) }
+                        else { appliedActions.remove(id) }
                     }
                 }
                 receipt(id, requestID, success: succeeded, message: status)
@@ -208,11 +225,18 @@ final class AppStore: ObservableObject {
     }
 
     func handleURL(_ url: URL) {
-        guard url.scheme == AppIdentity.actionScheme, url.host == "run", let id = UUID(uuidString: String(url.path.dropFirst())) else {
+        guard url.scheme == AppIdentity.actionScheme, let route = url.host,
+              ["run", "display", "workspace", "arrange"].contains(route),
+              let id = UUID(uuidString: String(url.path.dropFirst())) else {
             error = "Invalid ScreenControl action link."; return
         }
-        let request = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "request" })?.value
-        run(id, requestID: request.flatMap { UUID(uuidString: $0)?.uuidString })
+        let request = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "request" })?.value.flatMap { UUID(uuidString: $0)?.uuidString }
+        switch route {
+        case "display": applyDisplaySetup(id, requestID: request)
+        case "workspace": launchWorkspace(id, requestID: request)
+        case "arrange": launchWorkspace(id, openMissing: false, requestID: request)
+        default: run(id, requestID: request)
+        }
     }
 
     private func receipt(_ id: UUID, _ request: String?, success: Bool, message: String) {

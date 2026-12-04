@@ -9,7 +9,8 @@ A native macOS app for saved display arrangements, workspace window layouts, and
 - **Chrome tabs and profiles:** capture every tab in each normal Chrome window, including tab order and the active tab. Choose which tabs to include and which Chrome profile to use when reopening. Open Workspace adds missing tabs or recreates the saved browser window; Arrange only positions existing windows.
 - **Actions:** create separately named actions for a display setup, arranging existing windows, or opening and arranging a workspace. Each can have its own global keyboard shortcut.
 - **Repeat press:** choose Reapply, Show/Minimize, Open/Close Windows, or Open/Quit Apps for each workspace action. Reapply is the default. Quit Apps requires an explicit acknowledgement because unrelated windows in those apps can close too.
-- **Stream Deck:** companion plugin with separate Display Setup and Workspace actions and a saved-action dropdown. Works with keys on Stream Deck and Stream Deck +.
+- **Menu bar:** apply a saved display setup, open a workspace, arrange existing workspace windows, or run a custom action directly. Direct presets always reapply; custom actions retain their configured repeat behavior.
+- **Stream Deck:** companion plugin with separate Display Setup and Workspace actions. Choose saved presets directly or select a custom action for other repeat behavior. Works with keys on Stream Deck and Stream Deck +.
 - **Apple Shortcuts:** copy an action's `screencontrol://run/<action-id>` link and use **Open URLs** in the Shortcuts app. Native App Intents discovery is not included yet.
 - **Undo Window Arrangement:** restores positions of affected existing windows. It does not reopen closed documents or undo app termination.
 
@@ -24,7 +25,7 @@ The first press of a workspace action applies the layout. Closing or quitting on
 5. In **Displays**, capture and save each monitor setup. Applying a setup starts a **15-second trial**: choose **Keep** in the window or menu bar, or the app restores the old positions.
 6. Arrange your app windows, choose **Workspaces → Capture Workspace → All App Windows + Chrome Tabs**, select the windows/tabs you want, and save. **Chrome Windows & Tabs Only** can capture Chrome without requiring Accessibility access. Chrome tab access requires its own Automation permission.
 7. In **Actions**, create named actions and optional keyboard shortcuts. Shortcuts must include Command or Control; conflicts are reported. ScreenControl must remain running for global hotkeys. Action links can launch the app.
-8. Double-click the `.streamDeckPlugin` installer. In Stream Deck, find **ScreenControl**, drag **Display Setup** or **Workspace** onto a key, and choose a saved action. Click **Refresh Actions** after adding or renaming actions. Button titles and icons can be customized in Stream Deck.
+8. Double-click the `.streamDeckPlugin` installer. In Stream Deck, find **ScreenControl**, drag **Display Setup** or **Workspace** onto a key, and choose a saved display setup, workspace, or custom action. Workspace keys can open and arrange or arrange existing windows only. Click **Refresh Actions** after adding or renaming setups. Existing saved-action buttons remain compatible. Button titles and icons can be customized in Stream Deck.
 
 The plugin shows a check when the app acknowledges an action and a warning for failures, partial window arrangements, or a missing acknowledgement. For display actions, the check means the trial started; you still need to choose Keep. App launch delivery alone is not reported as success.
 
@@ -37,7 +38,7 @@ The plugin shows a check when the app acknowledges an action and a warning for f
 - **Open and arrange workspace** restores only missing saved URLs, retaining extra tabs you opened yourself. Intentional duplicate URLs retain their saved count. It restores the saved active tab; it does not close/reorder unrelated existing tabs. A newly recreated window receives the saved tab order.
 - Chrome profiles are opened using the selected installed profile. Capture is a URL list, not a full browser session backup: tab history, forms, tab groups, pinned state, and authenticated page state are not serialized. URLs requiring sign-in still use the selected profile's existing cookies.
 - Temporary URLs such as `blob:`, `data:`, and `javascript:` are shown in the capture but are not executed on restore; the action reports them. Missing tabs in an Arrange-only action are not reopened.
-- Workspaces captured before 0.2.0 have only window geometry. **Recapture** them to add all-tab data. The saved display setups remain compatible. Configurations containing browser tab data use schema 2 to prevent older apps silently overwriting it; install the matching 0.2.0 Stream Deck plugin as well.
+- Workspaces captured before 0.2.0 have only window geometry. **Recapture** them to add all-tab data. The saved display setups remain compatible. Configurations containing browser tab data use schema 2 to prevent older apps silently overwriting it; install the current Stream Deck plugin as well.
 
 ## Scope and current limits
 
@@ -64,6 +65,17 @@ Use **Show This App in Finder** to locate the exact copy, or **Copy Diagnostics*
 - Close/quit behavior checks live windows, and reapplying after an app restart starts with arrangement again. Window minimize state and closed documents are not part of arrangement undo.
 - Keep/Revert is app-managed. Normal Quit reverts a pending trial; an app crash or force-quit during the trial can leave the trial arrangement in place. Use System Settings → Displays if recovery is needed.
 - Stream Deck button operation on physical hardware and actual display reconfiguration still need an on-device acceptance test. No automatic monitor or app rearrangement happens just by launching ScreenControl.
+
+## Action links
+
+The menu bar and Stream Deck use the same execution path as keyboard shortcuts. Direct links also work from Apple Shortcuts or other launchers:
+
+- `screencontrol://display/<display-setup-id>` — start the display trial.
+- `screencontrol://workspace/<workspace-id>` — open missing apps/tabs and arrange.
+- `screencontrol://arrange/<workspace-id>` — arrange existing windows only.
+- `screencontrol://run/<action-id>` — use a custom action and its repeat behavior.
+
+IDs are UUIDs from the saved configuration. Direct preset links always reapply and never toggle close, minimize, or quit.
 
 ## Data and privacy
 
