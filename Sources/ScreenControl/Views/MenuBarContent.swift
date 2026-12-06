@@ -26,6 +26,13 @@ struct MenuBarContent: View {
                 Button(String(workspace.name.prefix(30))) { store.launchWorkspace(workspace.id, openMissing: false) }
             }
         }.disabled(busy)
+        Menu("Sidecar") {
+            let actions = store.configuration.actions.filter { $0.kind.isSidecar }
+            if actions.isEmpty { Text("Create a Sidecar action first") }
+            ForEach(actions) { action in
+                Button(String(action.name.prefix(30))) { store.run(action.id) }
+            }
+        }.disabled(busy)
         Menu("Saved Actions") {
             if store.configuration.actions.isEmpty { Text("No saved actions") }
             ForEach(store.configuration.actions) { action in

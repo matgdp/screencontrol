@@ -2,11 +2,12 @@
 
 A native macOS app for saved display arrangements, workspace window layouts, and independent keyboard / Stream Deck actions.
 
-## First version
+## Features
 
 - **Displays:** capture connected monitors, drag colored screen rectangles to arrange them, choose a primary display, and save multiple setups. No virtual desk.
 - **Workspaces:** capture ordinary app windows, select which belong to a workspace, and restore their positions and sizes across displays.
 - **Chrome tabs and profiles:** capture every tab in each normal Chrome window, including tab order and the active tab. Choose which tabs to include and which Chrome profile to use when reopening. Open Workspace adds missing tabs or recreates the saved browser window; Arrange only positions existing windows.
+- **Sidecar actions:** separate Connect Sidecar and Disconnect Sidecar actions for a named iPad. Optionally apply a saved display setup only after the iPad connection state is confirmed. Repeating an action keeps its requested state.
 - **Actions:** create separately named actions for a display setup, arranging existing windows, or opening and arranging a workspace. Each can have its own global keyboard shortcut.
 - **Repeat press:** choose Reapply, Show/Minimize, Open/Close Windows, or Open/Quit Apps for each workspace action. Reapply is the default. Quit Apps requires an explicit acknowledgement because unrelated windows in those apps can close too.
 - **Menu bar:** apply a saved display setup, open a workspace, arrange existing workspace windows, or run a custom action directly. Direct presets always reapply; custom actions retain their configured repeat behavior.
@@ -25,7 +26,7 @@ The first press of a workspace action applies the layout. Closing or quitting on
 5. In **Displays**, capture and save each monitor setup. Applying a setup starts a **15-second trial**: choose **Keep** in the window or menu bar, or the app restores the old positions.
 6. Arrange your app windows, choose **Workspaces → Capture Workspace → All App Windows + Chrome Tabs**, select the windows/tabs you want, and save. **Chrome Windows & Tabs Only** can capture Chrome without requiring Accessibility access. Chrome tab access requires its own Automation permission.
 7. In **Actions**, create named actions and optional keyboard shortcuts. Shortcuts must include Command or Control; conflicts are reported. ScreenControl must remain running for global hotkeys. Action links can launch the app.
-8. Double-click the `.streamDeckPlugin` installer. In Stream Deck, find **ScreenControl**, drag **Display Setup** or **Workspace** onto a key, and choose a saved display setup, workspace, or custom action. Workspace keys can open and arrange or arrange existing windows only. Click **Refresh Actions** after adding or renaming setups. Existing saved-action buttons remain compatible. Button titles and icons can be customized in Stream Deck.
+8. Double-click the `.streamDeckPlugin` installer. In Stream Deck, find **ScreenControl**, drag **Display Setup**, **Workspace**, or **Sidecar** onto a key, and choose a saved display setup, workspace, or custom action. Workspace keys can open and arrange or arrange existing windows only. Click **Refresh Actions** after adding or renaming setups. Existing saved-action buttons remain compatible. Button titles and icons can be customized in Stream Deck.
 
 The plugin shows a check when the app acknowledges an action and a warning for failures, partial window arrangements, or a missing acknowledgement. For display actions, the check means the trial started; you still need to choose Keep. App launch delivery alone is not reported as success.
 
@@ -39,6 +40,19 @@ The plugin shows a check when the app acknowledges an action and a warning for f
 - Chrome profiles are opened using the selected installed profile. Capture is a URL list, not a full browser session backup: tab history, forms, tab groups, pinned state, and authenticated page state are not serialized. URLs requiring sign-in still use the selected profile's existing cookies.
 - Temporary URLs such as `blob:`, `data:`, and `javascript:` are shown in the capture but are not executed on restore; the action reports them. Missing tabs in an Arrange-only action are not reopened.
 - Workspaces captured before 0.2.0 have only window geometry. **Recapture** them to add all-tab data. The saved display setups remain compatible. Configurations containing browser tab data use schema 2 to prevent older apps silently overwriting it; install the current Stream Deck plugin as well.
+
+## Sidecar setup
+
+1. In **Actions → New Action**, choose **Connect Sidecar** or **Disconnect Sidecar**.
+2. Enter the exact iPad name shown by macOS, or click **Find iPads** and choose it. Discovery opens Displays and reads available names; it does not connect anything. An iPad whose name does not contain “iPad” can be entered manually.
+3. Optionally choose **Then apply display setup**. Use a setup captured with the iPad for Connect and one captured without it for Disconnect.
+4. Save the action, optionally assign a hotkey, and select it in the **Sidecar** Stream Deck action or the menu bar’s **Sidecar** submenu. Install plugin **0.3.0** alongside this app; it also retains previous buttons.
+
+The app requires Accessibility permission and the normal Apple Sidecar prerequisites. It matches the entire device name and refuses ambiguous matches. A state-changing operation must show both the device control changing and exactly one corresponding display appearing/disappearing, stable across three checks. Other simultaneous monitor changes cause an error and skip the saved layout. Missing/unavailable controls and connection timeouts are reported; the app never falls back to coordinate clicks. Already connected/disconnected devices take the corresponding no-op path.
+
+A linked layout retains the 15-second Keep/Revert trial. Revert restores positions **after** the Sidecar change; it does not undo connection/disconnection. If Sidecar succeeds but a layout is incompatible, the connection remains in the requested state and the app reports the layout error. Sidecar actions use configuration schema 3 so older apps cannot silently discard them. Existing schema 1/2 configurations still load.
+
+The macOS connect/disconnect control path was tested on the development Mac. The new native automation still needs an on-device acceptance run with the updated app’s Accessibility grant; automated checks do not connect to an iPad.
 
 ## Scope and current limits
 
@@ -57,7 +71,7 @@ Use **Show This App in Finder** to locate the exact copy, or **Copy Diagnostics*
 
 - macOS **14 Sonoma or later**. The plugin requires **Stream Deck 7.1 or later** and uses its bundled Node.js 24 runtime; users do not need Node installed.
 - Display profiles change **positions and primary display**, retaining current resolution, scaling, refresh rate, orientation, and mirroring. The connected display identities and sizes must match the saved setup. Recapture after resolution / orientation changes. Arrangements last for the current login session and can be reapplied later.
-- Connect an iPad with **Sidecar first**; ScreenControl arranges the connected display. Automatic Sidecar connection is not implemented.
+- Use **Connect Sidecar** before applying an iPad display setup, or connect it manually. Sidecar actions automate the named controls in System Settings → Displays using Accessibility. The window opens during the action; no screen recording, general mouse recorder, private Sidecar API, or extra Chrome Automation grant is used. The controls currently target the English macOS UI observed on Tahoe. macOS UI changes can require an update.
 - Recognized-monitor automatic switching and workspace variants per monitor combination are future work. This version uses explicit actions.
 - Ordinary windows only. Full-screen windows, Spaces creation / movement, and app-specific floating panels are excluded. Accessibility support and minimum window sizes vary by app.
 - Open Workspace launches saved apps and restores Chrome tabs/profiles as described above. Other apps' documents are not reopened. Multiple indistinguishable windows may be skipped. Missing apps/windows and unsupported changes are reported in the status line.
@@ -85,7 +99,7 @@ IDs are UUIDs from the saved configuration. Direct preset links always reapply a
 
 ## Data and privacy
 
-All app data stays on the Mac at `~/Library/Application Support/ScreenControl/configuration.json`. It contains display identifiers, app bundle identifiers, window titles, optional document identifiers, geometry, Chrome tab titles/URLs and profile selection, and action settings. The plugin reads this file locally and opens only UUID-based ScreenControl action links. Per-request acknowledgement files are local and expire after a day. There is no telemetry or cloud account. Browser capture sends no data to an external service; restoring a URL naturally loads that website in Chrome.
+All app data stays on the Mac at `~/Library/Application Support/ScreenControl/configuration.json`. It contains display identifiers, app bundle identifiers, Sidecar device names and learned display identifiers, window titles, optional document identifiers, geometry, Chrome tab titles/URLs and profile selection, and action settings. The plugin reads this file locally and opens only UUID-based ScreenControl action links. Per-request acknowledgement files are local and expire after a day. There is no telemetry or cloud account. Browser capture sends no data to an external service; restoring a URL naturally loads that website in Chrome.
 
 Do not commit your configuration file: window titles and document identifiers can contain private information. An unreadable or newer configuration is preserved and saving is disabled rather than silently overwriting it.
 

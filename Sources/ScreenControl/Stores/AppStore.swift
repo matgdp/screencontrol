@@ -35,7 +35,7 @@ final class AppStore: ObservableObject {
         do {
             if FileManager.default.fileExists(atPath: Self.configurationURL.path) {
                 configuration = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: Self.configurationURL))
-                guard (1...2).contains(configuration.version) else { throw ScreenControlError.message("This configuration was saved by a newer version of ScreenControl.") }
+                guard (1...3).contains(configuration.version) else { throw ScreenControlError.message("This configuration was saved by a newer version of ScreenControl.") }
             }
         } catch { configurationReadable = false; self.error = "Could not read saved setups: \(error.localizedDescription). The original file has been left in place. Recover or move configuration.json before restarting ScreenControl." }
         refresh()
@@ -71,6 +71,7 @@ final class AppStore: ObservableObject {
         guard configurationReadable else { error = "Saving is disabled to protect the unreadable configuration.json. Recover or move that file, then restart ScreenControl."; return false }
         do {
             if configuration.workspaces.contains(where: { $0.windows.contains(where: { $0.chrome != nil }) }) { configuration.version = 2 }
+            if configuration.actions.contains(where: { $0.kind.isSidecar }) { configuration.version = 3 }
             try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
             let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(configuration).write(to: Self.configurationURL, options: .atomic)
@@ -102,7 +103,10 @@ final class AppStore: ObservableObject {
 
     func saveAction(_ action: SavedAction) -> Bool {
         guard !action.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = "Give the action a name."; return false }
-        guard action.kind != .displays || action.repeatBehavior == .reapply else { error = "Display actions support Reapply layout."; return false }
+        guard action.kind.isWorkspace || action.repeatBehavior == .reapply else { error = "Display and Sidecar actions support Reapply layout."; return false }
+        if action.kind.isSidecar {
+            guard let sidecar = action.sidecar, !sidecar.deviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = "Choose an iPad for the Sidecar action."; return false }
+        }
         if let key = action.hotKey, configuration.actions.contains(where: { $0.id != action.id && $0.hotKey?.keyCode == key.keyCode && $0.hotKey?.modifiers == key.modifiers }) {
             error = "That keyboard shortcut belongs to another action."; return false
         }
@@ -112,8 +116,8 @@ final class AppStore: ObservableObject {
         return save()
     }
 
-    func removeDisplay(_ id: UUID) { configuration.displayLayouts.removeAll { $0.id == id }; configuration.actions.removeAll { $0.kind == .displays && $0.targetID == id }; save() }
-    func removeWorkspace(_ id: UUID) { configuration.workspaces.removeAll { $0.id == id }; configuration.actions.removeAll { $0.kind != .displays && $0.targetID == id }; save() }
+    func removeDisplay(_ id: UUID) { configuration.displayLayouts.removeAll { $0.id == id }; configuration.actions.removeAll { ($0.kind == .displays && $0.targetID == id) || $0.sidecar?.layoutID == id }; save() }
+    func removeWorkspace(_ id: UUID) { configuration.workspaces.removeAll { $0.id == id }; configuration.actions.removeAll { $0.kind.isWorkspace && $0.targetID == id }; save() }
     func removeAction(_ id: UUID) { configuration.actions.removeAll { $0.id == id }; save() }
 
     func previewDisplays(_ displays: [DisplayInfo]) throws {
@@ -189,7 +193,23 @@ final class AppStore: ObservableObject {
             defer { isRunning = false }
             do {
                 var succeeded = true
-                if action.kind == .displays {
+                if action.kind.isSidecar {
+                    guard var options = action.sidecar else { throw ScreenControlError.message("Edit this action and choose an iPad first.") }
+                    let layout = options.layoutID.flatMap { id in configuration.displayLayouts.first { $0.id == id } }
+                    guard options.layoutID == nil || layout != nil else { throw ScreenControlError.message("The display setup is missing. Edit this Sidecar action before running it.") }
+                    let result = try await SidecarService.run(options, connecting: action.kind == .connectSidecar) { status = $0 }
+                    refresh()
+                    status = result.message
+                    if let displayID = result.displayID, let index = configuration.actions.firstIndex(where: { $0.id == id }) {
+                        options.displayID = displayID
+                        configuration.actions[index].sidecar = options
+                        _ = save()
+                    }
+                    if let layout {
+                        try previewDisplays(layout.displays)
+                        status = result.message + ". Display trial — choose Keep within 15 seconds."
+                    }
+                } else if action.kind == .displays {
                     guard let layout = configuration.displayLayouts.first(where: { $0.id == action.targetID }) else { throw ScreenControlError.message("The display setup is missing.") }
                     try previewDisplays(layout.displays)
                 } else {

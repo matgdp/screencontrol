@@ -55,12 +55,20 @@ struct Workspace: Codable, Identifiable, Equatable {
 }
 
 enum ActionKind: String, Codable, CaseIterable, Identifiable {
-    case displays, arrange, open
+    case displays, arrange, open, connectSidecar, disconnectSidecar
+    var isSidecar: Bool { self == .connectSidecar || self == .disconnectSidecar }
+    var isWorkspace: Bool { self == .arrange || self == .open }
     var id: String { rawValue }
     var label: String {
-        switch self { case .displays: return "Apply display setup"; case .arrange: return "Arrange existing windows"; case .open: return "Open and arrange workspace" }
+        switch self {
+        case .displays: return "Apply display setup"
+        case .arrange: return "Arrange existing windows"
+        case .open: return "Open and arrange workspace"
+        case .connectSidecar: return "Connect Sidecar"
+        case .disconnectSidecar: return "Disconnect Sidecar"
+        }
     }
-    var icon: String { self == .displays ? "display.2" : (self == .open ? "apps.iphone" : "macwindow.on.rectangle") }
+    var icon: String { isSidecar ? "ipad.and.arrow.forward" : (self == .displays ? "display.2" : (self == .open ? "apps.iphone" : "macwindow.on.rectangle")) }
 }
 
 enum RepeatBehavior: String, Codable, CaseIterable, Identifiable {
@@ -90,7 +98,29 @@ struct SavedAction: Codable, Identifiable, Equatable {
     var repeatBehavior: RepeatBehavior = .reapply
     var fallbackToMain = true
     var hotKey: KeyBinding?
+    var sidecar: SidecarOptions? = nil
     var url: URL { URL(string: "\(AppIdentity.actionScheme)://run/\(id.uuidString)")! }
+}
+
+struct SidecarOptions: Codable, Equatable {
+    var deviceName: String
+    var displayID: String? = nil
+    var layoutID: UUID? = nil
+}
+
+enum SidecarVerification {
+    static func normalized(_ text: String) -> String {
+        text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").lowercased()
+    }
+    static func matchesDevice(_ label: String, name: String) -> Bool {
+        let value = normalized(label), device = normalized(name)
+        return !device.isEmpty && (value == device || value == "airplay video " + device)
+    }
+    static func changedDisplay(before: Set<String>, after: Set<String>, connecting: Bool) -> String? {
+        let added = after.subtracting(before), removed = before.subtracting(after)
+        if connecting { return removed.isEmpty && added.count == 1 ? added.first : nil }
+        return added.isEmpty && removed.count == 1 ? removed.first : nil
+    }
 }
 
 struct Configuration: Codable {

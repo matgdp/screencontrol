@@ -8,16 +8,17 @@ const { promisify } = require('node:util');
 const exec = promisify(execFile);
 const root = path.join(os.homedir(), 'Library', 'Application Support', 'ScreenControl');
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const actionKinds = ['displays', 'arrange', 'open', 'connectSidecar', 'disconnectSidecar'];
 
 async function loadActions(file = path.join(root, 'configuration.json')) {
   const config = JSON.parse(await fs.readFile(file, 'utf8'));
-  if (![1, 2].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
-  return config.actions.filter(action => uuidPattern.test(action.id) && typeof action.name === 'string' && ['displays', 'arrange', 'open'].includes(action.kind));
+  if (![1, 2, 3].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
+  return config.actions.filter(action => action && uuidPattern.test(action.id) && typeof action.name === 'string' && actionKinds.includes(action.kind));
 }
 async function loadCommands(file = path.join(root, 'configuration.json')) {
   const config = JSON.parse(await fs.readFile(file, 'utf8'));
-  if (![1, 2].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
-  const valid = item => uuidPattern.test(item.id) && typeof item.name === 'string';
+  if (![1, 2, 3].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
+  const valid = item => item && uuidPattern.test(item.id) && typeof item.name === 'string';
   const presets = (items, route, kind, group) => (items || []).filter(valid).map(item => ({
     id: item.id, key: `${route}:${item.id}`, name: item.name, route, kind, group, repeatBehavior: 'reapply'
   }));
@@ -25,12 +26,13 @@ async function loadCommands(file = path.join(root, 'configuration.json')) {
     ...presets(config.displayLayouts, 'display', 'displays', 'Display Setups'),
     ...presets(config.workspaces, 'workspace', 'open', 'Open Workspace'),
     ...presets(config.workspaces, 'arrange', 'arrange', 'Arrange Existing Windows'),
-    ...config.actions.filter(item => valid(item) && ['displays', 'arrange', 'open'].includes(item.kind))
+    ...config.actions.filter(item => valid(item) && actionKinds.includes(item.kind))
       .map(item => ({ ...item, key: item.id, route: 'run', group: 'Saved Actions' }))
   ];
 }
 function filterActions(actions, kind) {
-  return actions.filter(action => kind.endsWith('.displays') ? action.kind === 'displays' : action.kind !== 'displays');
+  const kinds = kind.endsWith('.displays') ? ['displays'] : kind.endsWith('.workspace') ? ['arrange', 'open'] : kind.endsWith('.sidecar') ? ['connectSidecar', 'disconnectSidecar'] : [];
+  return actions.filter(action => kinds.includes(action.kind));
 }
 function actionURL(id, request, route = 'run') {
   if (!uuidPattern.test(id) || !uuidPattern.test(request) || !['run', 'display', 'workspace', 'arrange'].includes(route)) throw new Error('Invalid action identifier');
@@ -66,7 +68,8 @@ function start(argv = process.argv.slice(2)) {
         const request = randomUUID().toUpperCase();
         await exec('/usr/bin/open', ['-g', actionURL(action.id, request, action.route)]);
         // Acknowledgement comes from the app; opening a URL alone is not success.
-        for (let attempt = 0; attempt < 300; attempt++) {
+        const attempts = ['connectSidecar', 'disconnectSidecar'].includes(action.kind) ? 750 : 300;
+        for (let attempt = 0; attempt < attempts; attempt++) {
           await new Promise(resolve => setTimeout(resolve, 100));
           let receipt;
           const file = path.join(root, 'receipts', `${request}.json`);

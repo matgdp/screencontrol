@@ -31,7 +31,7 @@ struct ActionsView: View {
                                 Button("Edit") { editing = action }
                                 Button(role: .destructive) { deleting = action } label: { Image(systemName: "trash") }.help("Delete action")
                             }
-                            Text("\(action.kind.label) · \(action.repeatBehavior.label)").font(.callout).foregroundStyle(.secondary)
+                            Text("\(action.kind.label) · \(action.sidecar?.deviceName ?? action.repeatBehavior.label)").font(.callout).foregroundStyle(.secondary)
                             HStack {
                                 Button("Copy Action Link", systemImage: "link") {
                                     NSPasteboard.general.clearContents()
@@ -44,7 +44,7 @@ struct ActionsView: View {
                     }
                 }
                 GroupBox("Stream Deck") {
-                    Text("Install the companion ScreenControl plugin, drag a Display Setup or Workspace action onto a key, and choose one of your saved actions. Each button uses the behavior you configured here.")
+                    Text("Install the companion ScreenControl plugin, drag a Display Setup, Workspace, or Sidecar action onto a key, and choose one of your saved actions. Each button uses the behavior you configured here.")
                         .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                 }
             }.padding(24)
@@ -68,6 +68,12 @@ private struct ActionEditor: View {
     @State private var fallback = true
     @State private var binding: KeyBinding?
     @State private var acknowledgeQuit = false
+    @State private var deviceName = ""
+    @State private var sidecarLayoutID: UUID?
+    @State private var devices: [String] = []
+    @State private var discovering = false
+    @State private var discoveryError: String?
+    @State private var discoveryTask: Task<Void, Never>?
     init(store: AppStore, original: SavedAction?) {
         self.store = store; self.original = original
         _name = State(initialValue: original?.name ?? "")
@@ -77,6 +83,8 @@ private struct ActionEditor: View {
         _fallback = State(initialValue: original?.fallbackToMain ?? true)
         _binding = State(initialValue: original?.hotKey)
         _acknowledgeQuit = State(initialValue: original?.repeatBehavior == .toggleQuit)
+        _deviceName = State(initialValue: original?.sidecar?.deviceName ?? "")
+        _sidecarLayoutID = State(initialValue: original?.sidecar?.layoutID)
     }
     private var targets: [(UUID, String)] {
         kind == .displays ? store.configuration.displayLayouts.map { ($0.id, $0.name) } : store.configuration.workspaces.map { ($0.id, $0.name) }
@@ -87,11 +95,41 @@ private struct ActionEditor: View {
             Form {
                 TextField("Name", text: $name)
                 Picker("Action", selection: $kind) { ForEach(ActionKind.allCases) { Text($0.label).tag($0) } }
-                Picker(kind == .displays ? "Display setup" : "Workspace", selection: $targetID) {
-                    Text("Choose…").tag(Optional<UUID>.none)
-                    ForEach(targets, id: \.0) { item in Text(item.1).tag(Optional(item.0)) }
+                if kind.isSidecar {
+                    TextField("iPad name", text: $deviceName)
+                    HStack {
+                        Button(discovering ? "Finding iPads…" : "Find iPads") {
+                            guard !store.isRunning, store.trialSeconds == 0 else {
+                                discoveryError = "Finish the current action or display trial first."; return
+                            }
+                            discovering = true; discoveryError = nil
+                            store.isRunning = true
+                            discoveryTask = Task { @MainActor in
+                                defer { discovering = false; store.isRunning = false }
+                                do {
+                                    devices = try await SidecarService.discover()
+                                    if devices.count == 1 { deviceName = devices[0] }
+                                    if devices.isEmpty { discoveryError = "No iPad was found. Wake it and try again, or enter its exact name from Displays." }
+                                } catch { discoveryError = error.localizedDescription }
+                            }
+                        }.disabled(discovering || store.isRunning || store.trialSeconds > 0)
+                        if !devices.isEmpty {
+                            Menu("Choose iPad") { ForEach(devices, id: \.self) { device in Button(device) { deviceName = device } } }
+                        }
+                    }
+                    if let discoveryError { Text(discoveryError).font(.caption).foregroundStyle(.orange) }
+                    Picker("Then apply display setup", selection: $sidecarLayoutID) {
+                        Text("None").tag(Optional<UUID>.none)
+                        ForEach(store.configuration.displayLayouts) { layout in Text(layout.name).tag(Optional(layout.id)) }
+                    }
+                    Text("Uses the named controls in System Settings → Displays. That window opens briefly. Keep the iPad awake. A linked display setup starts a 15-second Keep/Revert trial after Sidecar is confirmed. Revert restores positions only; it does not reconnect or disconnect Sidecar.").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Picker(kind == .displays ? "Display setup" : "Workspace", selection: $targetID) {
+                        Text("Choose…").tag(Optional<UUID>.none)
+                        ForEach(targets, id: \.0) { item in Text(item.1).tag(Optional(item.0)) }
+                    }
                 }
-                if kind != .displays {
+                if kind.isWorkspace {
                     Picker("Repeat press", selection: $behavior) { ForEach(RepeatBehavior.allCases) { Text($0.label).tag($0) } }
                     Toggle("Move windows to primary display if their screen is missing", isOn: $fallback)
                     if behavior == .toggleClose {
@@ -113,16 +151,18 @@ private struct ActionEditor: View {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save Action") {
-                    guard let targetID else { return }
-                    let action = SavedAction(id: original?.id ?? UUID(), name: name, kind: kind, targetID: targetID,
-                                             repeatBehavior: kind == .displays ? .reapply : behavior, fallbackToMain: fallback, hotKey: binding)
+                    let id = original?.id ?? UUID()
+                    guard kind.isSidecar || targetID != nil else { return }
+                    let action = SavedAction(id: id, name: name, kind: kind, targetID: targetID ?? id,
+                                             repeatBehavior: kind.isWorkspace ? behavior : .reapply, fallbackToMain: fallback, hotKey: binding,
+                                             sidecar: kind.isSidecar ? SidecarOptions(deviceName: deviceName.trimmingCharacters(in: .whitespacesAndNewlines), displayID: original?.sidecar?.deviceName == deviceName ? original?.sidecar?.displayID : nil, layoutID: sidecarLayoutID) : nil)
                     if store.saveAction(action) { dismiss() }
                 }.buttonStyle(.borderedProminent)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || targetID == nil || (behavior == .toggleQuit && kind != .displays && !acknowledgeQuit))
+                    .disabled(discovering || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (kind.isSidecar ? deviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : targetID == nil) || (behavior == .toggleQuit && kind.isWorkspace && !acknowledgeQuit))
             }
-        }.padding(24).frame(width: 650, height: 500)
+        }.padding(24).frame(width: 650, height: kind.isSidecar ? 620 : 500)
         .onAppear { store.suspendHotKeys() }
-        .onDisappear { store.restoreHotKeys() }
-        .onChange(of: kind) { _, _ in targetID = nil; behavior = .reapply; acknowledgeQuit = false }
+        .onDisappear { discoveryTask?.cancel(); store.restoreHotKeys() }
+        .onChange(of: kind) { _, _ in discoveryTask?.cancel(); targetID = nil; behavior = .reapply; acknowledgeQuit = false }
     }
 }
