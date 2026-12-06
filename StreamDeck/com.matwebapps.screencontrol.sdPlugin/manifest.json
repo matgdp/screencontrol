@@ -4,7 +4,7 @@
   "Name": "ScreenControl",
   "Author": "MAT Web Applications",
   "Description": "Apply saved display arrangements and workspace actions on your Mac.",
-  "Version": "0.2.1.0",
+  "Version": "0.3.0.0",
   "SDKVersion": 2,
   "CodePath": "bin/plugin.js",
   "Icon": "images/plugin",
@@ -44,6 +44,22 @@
       "UUID": "com.matwebapps.screencontrol.workspace",
       "Name": "Workspace",
       "Tooltip": "Open a saved workspace, arrange existing windows, or run a custom workspace action.",
+      "Icon": "images/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/key",
+          "TitleAlignment": "bottom",
+          "FontSize": 11
+        }
+      ]
+    },
+    {
+      "UUID": "com.matwebapps.screencontrol.sidecar",
+      "Name": "Sidecar",
+      "Tooltip": "Connect or disconnect your iPad, then optionally apply a saved display setup.",
       "Icon": "images/action",
       "Controllers": [
         "Keypad"

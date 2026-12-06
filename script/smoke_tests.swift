@@ -62,6 +62,18 @@ struct SmokeTests {
         let catalog = [ChromeProfile(id: "Default", name: "Personal"), ChromeProfile(id: "Profile 1", name: "Work")]
         check(ChromeProfileCatalog.inferredProfile(title: "Page - Google Chrome - Work", profiles: catalog)?.id == "Profile 1", "profile inference uses the explicit title suffix")
         check(ChromeProfileCatalog.inferredProfile(title: "Work website - Google Chrome", profiles: catalog) == nil, "website titles cannot guess a Chrome profile")
+        check(SidecarVerification.matchesDevice("Airplay Video Work iPad", name: "work ipad"), "Sidecar device labels tolerate whitespace and case")
+        check(!SidecarVerification.matchesDevice("Work iPad Pro", name: "Work iPad"), "Sidecar never selects a partial device name")
+        let beforeSidecar: Set<String> = ["main", "desk"]
+        check(SidecarVerification.changedDisplay(before: beforeSidecar, after: ["main", "desk", "ipad"], connecting: true) == "ipad", "Sidecar connect requires one new display")
+        check(SidecarVerification.changedDisplay(before: ["main", "desk", "ipad"], after: beforeSidecar, connecting: false) == "ipad", "Sidecar disconnect requires the display to disappear")
+        check(SidecarVerification.changedDisplay(before: beforeSidecar, after: ["main", "ipad"], connecting: true) == nil, "Sidecar rejects a concurrent monitor replacement")
+        check(SidecarVerification.changedDisplay(before: beforeSidecar, after: beforeSidecar, connecting: true) == nil, "A Sidecar click alone is not confirmation")
+        let sidecarAction = SavedAction(name: "Connect", kind: .connectSidecar, targetID: UUID(), sidecar: SidecarOptions(deviceName: "Work iPad", layoutID: UUID()))
+        let sidecarConfig = Configuration(version: 3, actions: [sidecarAction])
+        let decodedSidecar = try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(sidecarConfig))
+        check(decodedSidecar.actions == [sidecarAction], "Sidecar actions preserve the iPad and linked layout")
+        check(!ActionKind.disconnectSidecar.isWorkspace && action.sidecar == nil, "Sidecar actions remain separate from legacy workspaces")
         print("\(passed) Swift smoke checks passed")
     }
 }

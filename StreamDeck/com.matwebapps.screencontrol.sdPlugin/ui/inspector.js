@@ -4,7 +4,12 @@ const select = document.getElementById('actions');
 const labels = { reapply: 'Reapply layout', toggleHide: 'Show / minimize windows', toggleClose: 'Open / close windows', toggleQuit: 'Open / quit apps' };
 function send(event, payload) { socket.send(JSON.stringify({ event, context, action, payload })); }
 function refresh() { send('sendToPlugin', { command: 'listActions' }); }
-function showBehavior() { document.getElementById('behavior').textContent = labels[actions.find(item => item.key === select.value)?.repeatBehavior] || ''; }
+function showBehavior() {
+  const item = actions.find(item => item.key === select.value);
+  document.getElementById('behavior').textContent = item?.sidecar
+    ? `${item.kind === 'connectSidecar' ? 'Connect' : 'Disconnect'} ${item.sidecar.deviceName}. Repeating keeps that state.${item.sidecar.layoutID ? ' Then start a 15-second display trial; choose Keep in the menu bar.' : ''}`
+    : labels[item?.repeatBehavior] || '';
+}
 window.connectElgatoStreamDeckSocket = (port, uuid, registerEvent, info, actionInfo) => {
   context = uuid;
   const details = JSON.parse(actionInfo);

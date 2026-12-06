@@ -35,9 +35,31 @@ test('direct presets coexist with legacy saved actions and preserve repeat behav
   } finally { await rm(directory, { recursive: true }); }
 });
 test('each Stream Deck category offers only matching saved actions', () => {
-  const actions = [{ kind: 'displays' }, { kind: 'arrange' }, { kind: 'open' }];
+  const actions = [{ kind: 'displays' }, { kind: 'arrange' }, { kind: 'open' }, { kind: 'connectSidecar' }, { kind: 'disconnectSidecar' }];
   assert.equal(filterActions(actions, 'com.matwebapps.screencontrol.displays').length, 1);
   assert.equal(filterActions(actions, 'com.matwebapps.screencontrol.workspace').length, 2);
+  assert.equal(filterActions(actions, 'com.matwebapps.screencontrol.sidecar').length, 2);
+  assert.deepEqual(filterActions(actions, 'unknown'), []);
+});
+test('schema 3 offers Sidecar actions and retains existing workspace actions', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'screencontrol-sidecar-'));
+  try {
+    const file = path.join(directory, 'configuration.json');
+    const disconnectID = 'C45F76E4-7318-4219-A091-CA9909A3C885';
+    await writeFile(file, JSON.stringify({ version: 3, actions: [
+      { id, name: 'Connect', kind: 'connectSidecar', sidecar: { deviceName: 'Work iPad' } },
+      { id: disconnectID, name: 'Disconnect', kind: 'disconnectSidecar', sidecar: { deviceName: 'Work iPad' } },
+      { id: 'AAC90A36-EC03-463E-960B-10642C98FE24', name: 'Old workspace', kind: 'open' }
+    ] }));
+    const commands = await loadCommands(file);
+    assert.equal((await loadActions(file)).length, 3);
+    const sidecar = filterActions(commands, 'com.matwebapps.screencontrol.sidecar');
+    assert.equal(sidecar.length, 2);
+    assert.equal(sidecar[0].key, id);
+    assert.equal(sidecar[0].route, 'run');
+    assert.equal(sidecar[0].sidecar.deviceName, 'Work iPad');
+    assert.equal(filterActions(commands, 'com.matwebapps.screencontrol.workspace').length, 1);
+  } finally { await rm(directory, { recursive: true }); }
 });
 test('configuration rejects unknown versions and malformed action identifiers', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'screencontrol-test-'));
