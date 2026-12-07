@@ -109,6 +109,14 @@ struct SidecarOptions: Codable, Equatable {
 }
 
 enum SidecarVerification {
+    static func isAddDisplayControl(role: String, identifier: String?, labels: [String]) -> Bool {
+        guard ["AXMenuButton", "AXPopUpButton", "AXButton"].contains(role) else { return false }
+        let names = labels.map(normalized)
+        if identifier == "plus" || names.contains("add") { return true }
+        // Arrange also has a "Display settings for …" description, but is a
+        // plain button. Only the menu control uses this description fallback.
+        return ["AXMenuButton", "AXPopUpButton"].contains(role) && names.contains { $0.hasPrefix("display settings for ") }
+    }
     static func normalized(_ text: String) -> String {
         text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").lowercased()
     }

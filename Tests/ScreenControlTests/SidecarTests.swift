@@ -2,6 +2,14 @@ import XCTest
 @testable import ScreenControl
 
 final class SidecarTests: XCTestCase {
+    func testAddDisplayControlHandlesRoleVariationsWithoutSelectingArrange() {
+        XCTAssertTrue(SidecarVerification.isAddDisplayControl(role: "AXMenuButton", identifier: nil, labels: ["Display settings for HP 27es"]))
+        XCTAssertTrue(SidecarVerification.isAddDisplayControl(role: "AXPopUpButton", identifier: "plus", labels: []))
+        XCTAssertTrue(SidecarVerification.isAddDisplayControl(role: "AXButton", identifier: nil, labels: ["Add"]))
+        XCTAssertFalse(SidecarVerification.isAddDisplayControl(role: "AXButton", identifier: nil, labels: ["Display settings for HP 27es"]))
+        XCTAssertFalse(SidecarVerification.isAddDisplayControl(role: "AXPopUpButton", identifier: "resolutionSection", labels: ["Use as"]))
+        XCTAssertFalse(SidecarVerification.isAddDisplayControl(role: "AXStaticText", identifier: nil, labels: ["Add"]))
+    }
     func testDeviceMatchingRequiresTheWholeName() {
         XCTAssertTrue(SidecarVerification.matchesDevice("Airplay Video Work iPad", name: "work ipad"))
         XCTAssertTrue(SidecarVerification.matchesDevice("Work iPad", name: "Work iPad"))

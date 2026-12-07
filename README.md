@@ -52,6 +52,8 @@ The app requires Accessibility permission and the normal Apple Sidecar prerequis
 
 A linked layout retains the 15-second Keep/Revert trial. Revert restores positions **after** the Sidecar change; it does not undo connection/disconnection. If Sidecar succeeds but a layout is incompatible, the connection remains in the requested state and the app reports the layout error. Sidecar actions use configuration schema 3 so older apps cannot silently discard them. Existing schema 1/2 configurations still load.
 
+If a Sidecar action stops, use **menu bar → Sidecar → Copy Last Diagnostics** or the button in Settings. The local `sidecar-last-attempt.json` report contains the app/macOS version, Accessibility status, last step, and error. It does not capture screenshots or screen recordings. The app explicitly selects Displays in the Settings sidebar if the pane deep link does not navigate there, and reads the display selector separately from unrelated Settings content.
+
 The macOS connect/disconnect control path was tested on the development Mac. The new native automation still needs an on-device acceptance run with the updated app’s Accessibility grant; automated checks do not connect to an iPad.
 
 ## Scope and current limits

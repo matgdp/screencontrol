@@ -32,6 +32,8 @@ struct MenuBarContent: View {
             ForEach(actions) { action in
                 Button(String(action.name.prefix(30))) { store.run(action.id) }
             }
+            Divider()
+            Button("Copy Last Diagnostics") { SidecarService.copyDiagnostics() }
         }.disabled(busy)
         Menu("Saved Actions") {
             if store.configuration.actions.isEmpty { Text("No saved actions") }
