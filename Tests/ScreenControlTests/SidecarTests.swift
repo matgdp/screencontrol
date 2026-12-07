@@ -2,6 +2,21 @@ import XCTest
 @testable import ScreenControl
 
 final class SidecarTests: XCTestCase {
+    func testDisconnectLookupUsesExactDeviceAndAcceptsPaneAliases() {
+        XCTAssertTrue(SidecarVerification.matchesSettingsPane("Display settings for Work iPad", name: "Work iPad"))
+        XCTAssertTrue(SidecarVerification.matchesSettingsPane("Display settings for Airplay Video Work iPad", name: "work ipad"))
+        XCTAssertFalse(SidecarVerification.matchesSettingsPane("Display settings for HP 27es", name: "Work iPad"))
+        XCTAssertFalse(SidecarVerification.matchesSettingsPane("Display settings for Work iPad Pro", name: "Work iPad"))
+        XCTAssertTrue(SidecarVerification.isDisconnectControl(role: "AXButton", labels: ["Disconnect"]))
+        XCTAssertFalse(SidecarVerification.isDisconnectControl(role: "AXButton", labels: ["Disconnect other iPad"]))
+        XCTAssertFalse(SidecarVerification.isDisconnectControl(role: "AXStaticText", labels: ["Disconnect"]))
+    }
+    func testSelectionPointSupportsLeftHandMonitorsAndRejectsBadBounds() {
+        XCTAssertEqual(SidecarVerification.selectionPoint(in: Frame(x: -800, y: -100, width: 120, height: 80)), CGPoint(x: -740, y: -60))
+        XCTAssertNil(SidecarVerification.selectionPoint(in: Frame(x: 0, y: 0, width: 0, height: 80)))
+        XCTAssertNil(SidecarVerification.selectionPoint(in: Frame(x: .nan, y: 0, width: 120, height: 80)))
+        XCTAssertNil(SidecarVerification.selectionPoint(in: Frame(x: 0, y: 0, width: 120, height: .infinity)))
+    }
     func testAddDisplayControlHandlesRoleVariationsWithoutSelectingArrange() {
         XCTAssertTrue(SidecarVerification.isAddDisplayControl(role: "AXMenuButton", identifier: nil, labels: ["Display settings for HP 27es"]))
         XCTAssertTrue(SidecarVerification.isAddDisplayControl(role: "AXPopUpButton", identifier: "plus", labels: []))

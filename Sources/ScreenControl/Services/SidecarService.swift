@@ -76,17 +76,26 @@ enum SidecarService {
         } else if let existing {
             progress("Disconnecting \(name)…")
             checkpoint("Select connected iPad")
-            try press(existing)
-            let disconnect = try await wait("macOS did not expose the iPad's Disconnect button.") {
-                // Only search the settings pane for this exact selected device.
-                let panes = nodes(root).filter {
-                    role($0) == kAXScrollAreaRole as String && labels($0).contains {
-                        SidecarVerification.normalized($0) == "display settings for " + SidecarVerification.normalized(name)
-                    }
-                }
-                return panes.flatMap(nodes).first {
-                    role($0) == kAXButtonRole as String && labels($0).contains { SidecarVerification.normalized($0) == "disconnect" }
-                }
+            do { try select(existing) }
+            catch is CancellationError { throw CancellationError() }
+            catch { note("Semantic iPad selection did not complete") }
+            checkpoint("Confirm iPad selection")
+            // Some Tahoe display tiles acknowledge AXPress without selecting.
+            // Confirm the result before searching another display's controls.
+            for _ in 0..<3 {
+                if try selectedDeviceIsConfirmed(root, name: name) { break }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            if try !selectedDeviceIsConfirmed(root, name: name) {
+                checkpoint("Select iPad using verified control bounds")
+                try clickDevice(root, name: name)
+            }
+            _ = try await wait("macOS did not confirm that the intended iPad was selected. No disconnection was requested.") {
+                try selectedDeviceIsConfirmed(root, name: name) ? true : nil
+            }
+            checkpoint("Find iPad Disconnect control")
+            let disconnect = try await wait("macOS did not expose a confirmed Disconnect control for this iPad.", seconds: 10) {
+                try disconnectButton(root, name: name)
             }
             checkpoint("Press Disconnect")
             try press(disconnect)
@@ -175,6 +184,92 @@ enum SidecarService {
         return matches.first
     }
 
+    private static func disconnectButton(_ root: AXUIElement, name: String) throws -> AXUIElement? {
+        let all = nodes(root)
+        let panes = all.filter {
+            [kAXScrollAreaRole as String, kAXGroupRole as String].contains(role($0)) &&
+                labels($0).contains { SidecarVerification.matchesSettingsPane($0, name: name) }
+        }
+        func controls(_ elements: [AXUIElement]) -> [AXUIElement] {
+            var result: [AXUIElement] = []
+            for element in elements where role(element) == kAXButtonRole as String && SidecarVerification.isDisconnectControl(role: role(element), labels: nodes(element).flatMap(labels)) {
+                if !result.contains(where: { CFEqual($0, element) }) { result.append(element) }
+            }
+            return result
+        }
+        let scoped = controls(panes.flatMap(nodes))
+        guard scoped.count <= 1 else { throw failure("More than one Disconnect control matched this iPad. No disconnection was requested.") }
+        if let control = scoped.first { return control }
+
+        // Tahoe can expose an unlabelled details container. Only accept its
+        // unique Disconnect button when AXSelected confirms the target iPad.
+        let selected = try deviceButton(root, name: name).map(isSelected) ?? false
+        let candidates = controls(all)
+        note("Disconnect lookup: named panes=\(panes.count), target selected=\(selected), buttons=\(candidates.count)")
+        guard selected else { return nil }
+        guard candidates.count <= 1 else { throw failure("Disconnect is ambiguous. No disconnection was requested.") }
+        return candidates.first
+    }
+
+    private static func isSelected(_ element: AXUIElement) -> Bool {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedAttribute as CFString, &value) == .success else { return false }
+        return (value as? NSNumber)?.boolValue == true
+    }
+
+    private static func selectedDeviceIsConfirmed(_ root: AXUIElement, name: String) throws -> Bool {
+        guard let device = try deviceButton(root, name: name) else { return false }
+        if isSelected(device) { return true }
+        return nodes(root).contains {
+            [kAXScrollAreaRole as String, kAXGroupRole as String].contains(role($0)) &&
+                labels($0).contains { SidecarVerification.matchesSettingsPane($0, name: name) }
+        }
+    }
+
+    private static func clickDevice(_ root: AXUIElement, name: String) throws {
+        try Task.checkCancellation()
+        guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.systempreferences",
+              let device = try deviceButton(root, name: name) else {
+            throw failure("Displays lost focus. No selection click was sent.")
+        }
+        func axValue(_ key: CFString) -> AXValue? {
+            var raw: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(device, key, &raw) == .success,
+                  let raw, CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+            return unsafeBitCast(raw, to: AXValue.self)
+        }
+        var origin = CGPoint.zero, size = CGSize.zero
+        guard let position = axValue(kAXPositionAttribute as CFString), let dimensions = axValue(kAXSizeAttribute as CFString),
+              AXValueGetType(position) == .cgPoint, AXValueGetType(dimensions) == .cgSize,
+              AXValueGetValue(position, .cgPoint, &origin), AXValueGetValue(dimensions, .cgSize, &size),
+              let point = SidecarVerification.selectionPoint(in: Frame(x: origin.x, y: origin.y, width: size.width, height: size.height)) else {
+            throw failure("macOS did not provide usable iPad control bounds. No selection click was sent.")
+        }
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
+              var current = hit else { throw failure("Could not verify the iPad control at its current position. No click was sent.") }
+        var verified = false
+        for _ in 0..<12 {
+            if CFEqual(current, device) { verified = true; break }
+            var raw: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(current, kAXParentAttribute as CFString, &raw) == .success,
+                  let raw, CFGetTypeID(raw) == AXUIElementGetTypeID() else { break }
+            current = unsafeBitCast(raw, to: AXUIElement.self)
+        }
+        guard verified, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.systempreferences" else {
+            throw failure("The iPad control is covered or moved. No selection click was sent.")
+        }
+        guard CGPreflightPostEventAccess() else { throw failure("macOS has not authorized ScreenControl to send the iPad selection click. Refresh its Accessibility entry and try again.") }
+        let source = CGEventSource(stateID: .privateState)
+        guard let down = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
+              let up = CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else {
+            throw failure("macOS could not create the iPad selection click.")
+        }
+        down.flags = []; up.flags = []
+        down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
+        note("Sent iPad selection click after identity and hit-test verification")
+    }
+
     private static func wait<T>(_ message: String, seconds: Double = 6, _ value: () throws -> T?) async throws -> T {
         let deadline = Date().addingTimeInterval(seconds)
         while Date() < deadline {
@@ -224,7 +319,7 @@ enum SidecarService {
         let action = actions.contains(kAXPressAction as String) ? kAXPressAction : (actions.contains(kAXShowMenuAction as String) ? kAXShowMenuAction : kAXPressAction)
         guard AXUIElementPerformAction(element, action as CFString) == .success else {
             note("Control activation failed: role=\(role(element)), actions=\(actions.joined(separator: ","))")
-            throw failure("macOS could not activate a Sidecar control. No coordinate clicks were attempted. Open Displays and try again.")
+            throw failure("macOS could not activate this Sidecar control through Accessibility. Open Displays and try again.")
         }
     }
 

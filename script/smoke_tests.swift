@@ -77,6 +77,12 @@ struct SmokeTests {
         check(SidecarVerification.isAddDisplayControl(role: "AXMenuButton", identifier: nil, labels: ["Display settings for HP 27es"]), "Sidecar recognizes an unlabeled Add menu")
         check(SidecarVerification.isAddDisplayControl(role: "AXPopUpButton", identifier: "plus", labels: []), "Sidecar recognizes alternate Add control roles")
         check(!SidecarVerification.isAddDisplayControl(role: "AXButton", identifier: nil, labels: ["Display settings for HP 27es"]), "Sidecar never mistakes Arrange for Add")
+        check(SidecarVerification.matchesSettingsPane("Display settings for Airplay Video Work iPad", name: "Work iPad"), "Sidecar accepts the iPad details-pane alias")
+        check(!SidecarVerification.matchesSettingsPane("Display settings for HP 27es", name: "Work iPad"), "Sidecar rejects another display's details pane")
+        check(SidecarVerification.isDisconnectControl(role: "AXButton", labels: ["Disconnect"]), "Sidecar recognizes a named Disconnect button")
+        check(!SidecarVerification.isDisconnectControl(role: "AXStaticText", labels: ["Disconnect"]), "Sidecar rejects non-button Disconnect labels")
+        check(SidecarVerification.selectionPoint(in: Frame(x: -800, y: -100, width: 120, height: 80)) == CGPoint(x: -740, y: -60), "Sidecar selection bounds support displays left of the main screen")
+        check(SidecarVerification.selectionPoint(in: Frame(x: .nan, y: 0, width: 120, height: 80)) == nil, "Sidecar rejects invalid selection bounds")
         print("\(passed) Swift smoke checks passed")
     }
 }
