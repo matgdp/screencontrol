@@ -62,7 +62,11 @@ struct SettingsView: View {
             }
             Section("Stream Deck & Apple Shortcuts") {
                 Text("Create actions in ScreenControl, then select them in the companion Stream Deck plugin. For Apple Shortcuts, copy an action link and use the Open URLs action.")
-                Text("Display changes require Keep within 15 seconds. Sidecar must already be connected. ScreenControl does not change display resolution, orientation, mirroring, or Spaces in this version.").foregroundStyle(.secondary)
+                Text("Display changes require Keep within 15 seconds. Use a Sidecar action to connect or disconnect your iPad before an optional display setup. ScreenControl does not change display resolution, orientation, mirroring, or Spaces.").foregroundStyle(.secondary)
+            }
+            Section("Sidecar troubleshooting") {
+                Button("Copy Last Sidecar Diagnostics") { SidecarService.copyDiagnostics() }
+                Text("The last attempt records its step and any error locally. No screenshots or recordings are captured.").foregroundStyle(.secondary)
             }
         }.formStyle(.grouped).frame(width: 650, height: 560)
     }

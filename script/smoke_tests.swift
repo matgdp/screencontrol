@@ -74,6 +74,9 @@ struct SmokeTests {
         let decodedSidecar = try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(sidecarConfig))
         check(decodedSidecar.actions == [sidecarAction], "Sidecar actions preserve the iPad and linked layout")
         check(!ActionKind.disconnectSidecar.isWorkspace && action.sidecar == nil, "Sidecar actions remain separate from legacy workspaces")
+        check(SidecarVerification.isAddDisplayControl(role: "AXMenuButton", identifier: nil, labels: ["Display settings for HP 27es"]), "Sidecar recognizes an unlabeled Add menu")
+        check(SidecarVerification.isAddDisplayControl(role: "AXPopUpButton", identifier: "plus", labels: []), "Sidecar recognizes alternate Add control roles")
+        check(!SidecarVerification.isAddDisplayControl(role: "AXButton", identifier: nil, labels: ["Display settings for HP 27es"]), "Sidecar never mistakes Arrange for Add")
         print("\(passed) Swift smoke checks passed")
     }
 }
