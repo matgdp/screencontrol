@@ -3,8 +3,8 @@
   "UUID": "com.matwebapps.screencontrol",
   "Name": "ScreenControl",
   "Author": "MAT Web Applications",
-  "Description": "Apply saved display arrangements and workspace actions on your Mac.",
-  "Version": "0.3.0.0",
+  "Description": "Control display layouts, workspaces, Sidecar, and Keep Awake on your Mac.",
+  "Version": "0.4.0.0",
   "SDKVersion": 2,
   "CodePath": "bin/plugin.js",
   "Icon": "images/plugin",
@@ -69,6 +69,23 @@
           "Image": "images/key",
           "TitleAlignment": "bottom",
           "FontSize": 11
+        }
+      ]
+    },
+    {
+      "UUID": "com.matwebapps.screencontrol.keepawake",
+      "Name": "Keep Awake",
+      "Tooltip": "Turn Keep Awake on, off, or toggle it using a saved action.",
+      "Icon": "images/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "images/key",
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "Title": "Keep Awake"
         }
       ]
     }

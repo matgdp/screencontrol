@@ -83,6 +83,28 @@ struct SmokeTests {
         check(!SidecarVerification.isDisconnectControl(role: "AXStaticText", labels: ["Disconnect"]), "Sidecar rejects non-button Disconnect labels")
         check(SidecarVerification.selectionPoint(in: Frame(x: -800, y: -100, width: 120, height: 80)) == CGPoint(x: -740, y: -60), "Sidecar selection bounds support displays left of the main screen")
         check(SidecarVerification.selectionPoint(in: Frame(x: .nan, y: 0, width: 120, height: 80)) == nil, "Sidecar rejects invalid selection bounds")
+        var powerIDs: [UInt32: Bool] = [:], nextPowerID: UInt32 = 1
+        let powerClient = KeepAwakePowerClient(acquire: { display in
+            let id = nextPowerID; nextPowerID += 1; powerIDs[id] = display; return id
+        }, release: { powerIDs.removeValue(forKey: $0) })
+        let awake = KeepAwakeService(power: powerClient)
+        check(!awake.isActive && powerIDs.isEmpty, "Keep Awake starts off without acquiring power assertions")
+        try awake.start(KeepAwakeOptions(keepDisplayAwake: false, durationMinutes: 15))
+        let oldSessionID = awake.session!.id
+        check(powerIDs.count == 1 && powerIDs.values.first == false, "Keep Awake supports system-only mode")
+        try awake.start(KeepAwakeOptions(keepDisplayAwake: true, durationMinutes: 30))
+        check(powerIDs.count == 1 && powerIDs.values.first == true, "Changing Keep Awake modes releases the previous assertion")
+        awake.expire(oldSessionID)
+        check(awake.isActive, "An old Keep Awake timer cannot stop a newer session")
+        awake.expire(awake.session!.id)
+        check(!awake.isActive && powerIDs.isEmpty, "Keep Awake expiration releases the current assertion")
+        try awake.apply(.toggle); check(awake.isActive, "Keep Awake Toggle starts an inactive session")
+        try awake.apply(.toggle); check(!awake.isActive && powerIDs.isEmpty, "Keep Awake Toggle stops an active session")
+        try awake.stop(); check(powerIDs.isEmpty, "Repeated Keep Awake Off is harmless")
+        check(!KeepAwakeOptions(durationMinutes: -1).isValid && KeepAwakeOptions(durationMinutes: 0).isValid, "Keep Awake validates finite and indefinite durations")
+        let awakeAction = SavedAction(name: "Stay awake", kind: .enableKeepAwake, targetID: UUID(), keepAwake: KeepAwakeOptions(durationMinutes: 60))
+        let awakeRoundTrip = try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(Configuration(version: 4, actions: [awakeAction])))
+        check(awakeRoundTrip.actions == [awakeAction] && action.keepAwake == nil, "Keep Awake configuration preserves existing action compatibility")
         print("\(passed) Swift smoke checks passed")
     }
 }

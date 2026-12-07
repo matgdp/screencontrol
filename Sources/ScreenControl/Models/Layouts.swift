@@ -55,7 +55,16 @@ struct Workspace: Codable, Identifiable, Equatable {
 }
 
 enum ActionKind: String, Codable, CaseIterable, Identifiable {
-    case displays, arrange, open, connectSidecar, disconnectSidecar
+    case displays, arrange, open, connectSidecar, disconnectSidecar, enableKeepAwake, disableKeepAwake, toggleKeepAwake
+    var keepAwakeCommand: KeepAwakeCommand? {
+        switch self {
+        case .enableKeepAwake: return .enable
+        case .disableKeepAwake: return .disable
+        case .toggleKeepAwake: return .toggle
+        default: return nil
+        }
+    }
+    var isKeepAwake: Bool { keepAwakeCommand != nil }
     var isSidecar: Bool { self == .connectSidecar || self == .disconnectSidecar }
     var isWorkspace: Bool { self == .arrange || self == .open }
     var id: String { rawValue }
@@ -66,9 +75,12 @@ enum ActionKind: String, Codable, CaseIterable, Identifiable {
         case .open: return "Open and arrange workspace"
         case .connectSidecar: return "Connect Sidecar"
         case .disconnectSidecar: return "Disconnect Sidecar"
+        case .enableKeepAwake: return "Turn Keep Awake on"
+        case .disableKeepAwake: return "Turn Keep Awake off"
+        case .toggleKeepAwake: return "Toggle Keep Awake"
         }
     }
-    var icon: String { isSidecar ? "ipad.and.arrow.forward" : (self == .displays ? "display.2" : (self == .open ? "apps.iphone" : "macwindow.on.rectangle")) }
+    var icon: String { isKeepAwake ? "cup.and.saucer.fill" : (isSidecar ? "ipad.and.arrow.forward" : (self == .displays ? "display.2" : (self == .open ? "apps.iphone" : "macwindow.on.rectangle"))) }
 }
 
 enum RepeatBehavior: String, Codable, CaseIterable, Identifiable {
@@ -99,6 +111,7 @@ struct SavedAction: Codable, Identifiable, Equatable {
     var fallbackToMain = true
     var hotKey: KeyBinding?
     var sidecar: SidecarOptions? = nil
+    var keepAwake: KeepAwakeOptions? = nil
     var url: URL { URL(string: "\(AppIdentity.actionScheme)://run/\(id.uuidString)")! }
 }
 

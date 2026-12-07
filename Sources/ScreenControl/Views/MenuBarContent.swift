@@ -3,10 +3,28 @@ import SwiftUI
 
 struct MenuBarContent: View {
     @ObservedObject var store: AppStore
+    @ObservedObject private var awake = KeepAwakeService.shared
+    @AppStorage("keepAwake.display") private var keepDisplayAwake = true
+    @AppStorage("keepAwake.duration") private var keepAwakeDuration = 0
     private var busy: Bool { store.isRunning || store.trialSeconds > 0 }
 
     var body: some View {
         Button("Open ScreenControl") { AppDelegate.current?.showMainWindow() }
+        Divider()
+        Menu(awake.isActive ? "Keep Awake — On" : "Keep Awake — Off") {
+            Text(awake.status)
+            if let error = awake.lastError { Text(error) }
+            Toggle("Prevent Display Sleep / Saver", isOn: $keepDisplayAwake)
+            Picker("Duration", selection: $keepAwakeDuration) {
+                ForEach(KeepAwakeOptions.durations, id: \.self) { minutes in
+                    Text(minutes == 0 ? "Until stopped" : "\(minutes) minutes").tag(minutes)
+                }
+            }
+            Button(awake.isActive ? "Apply Options / Restart Timer" : "Start Keep Awake") {
+                store.setKeepAwake(.enable, options: KeepAwakeOptions(keepDisplayAwake: keepDisplayAwake, durationMinutes: keepAwakeDuration))
+            }
+            if awake.isActive { Button("Stop Keep Awake") { store.setKeepAwake(.disable) } }
+        }
         Divider()
         Menu("Apply Display Setup") {
             if store.configuration.displayLayouts.isEmpty { Text("No saved display setups") }
@@ -38,9 +56,9 @@ struct MenuBarContent: View {
         Menu("Saved Actions") {
             if store.configuration.actions.isEmpty { Text("No saved actions") }
             ForEach(store.configuration.actions) { action in
-                Button(String(action.name.prefix(30))) { store.run(action.id) }
+                Button(String(action.name.prefix(30))) { store.run(action.id) }.disabled(busy && !action.kind.isKeepAwake)
             }
-        }.disabled(busy)
+        }
         if store.trialSeconds > 0 {
             Divider()
             Button("Keep Display Arrangement") { store.keepDisplays() }

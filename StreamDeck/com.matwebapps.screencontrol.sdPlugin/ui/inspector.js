@@ -6,6 +6,15 @@ function send(event, payload) { socket.send(JSON.stringify({ event, context, act
 function refresh() { send('sendToPlugin', { command: 'listActions' }); }
 function showBehavior() {
   const item = actions.find(item => item.key === select.value);
+  if (['enableKeepAwake', 'disableKeepAwake', 'toggleKeepAwake'].includes(item?.kind)) {
+    const options = item.keepAwake || { keepDisplayAwake: true, durationMinutes: 0 };
+    const mode = options.keepDisplayAwake ? 'Mac + display with automatic screensaver prevention' : 'Mac only';
+    const duration = options.durationMinutes ? `${options.durationMinutes} minutes` : 'until stopped';
+    document.getElementById('behavior').textContent = item.kind === 'disableKeepAwake'
+      ? 'Stops ScreenControl’s current Keep Awake session.'
+      : `${item.kind === 'toggleKeepAwake' ? 'Toggles on/off' : 'Starts or restarts'}: ${mode}, ${duration}. Ends when ScreenControl quits.`;
+    return;
+  }
   document.getElementById('behavior').textContent = item?.sidecar
     ? `${item.kind === 'connectSidecar' ? 'Connect' : 'Disconnect'} ${item.sidecar.deviceName}. Repeating keeps that state.${item.sidecar.layoutID ? ' Then start a 15-second display trial; choose Keep in the menu bar.' : ''}`
     : labels[item?.repeatBehavior] || '';

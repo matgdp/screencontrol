@@ -8,16 +8,16 @@ const { promisify } = require('node:util');
 const exec = promisify(execFile);
 const root = path.join(os.homedir(), 'Library', 'Application Support', 'ScreenControl');
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const actionKinds = ['displays', 'arrange', 'open', 'connectSidecar', 'disconnectSidecar'];
+const actionKinds = ['displays', 'arrange', 'open', 'connectSidecar', 'disconnectSidecar', 'enableKeepAwake', 'disableKeepAwake', 'toggleKeepAwake'];
 
 async function loadActions(file = path.join(root, 'configuration.json')) {
   const config = JSON.parse(await fs.readFile(file, 'utf8'));
-  if (![1, 2, 3].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
+  if (![1, 2, 3, 4].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
   return config.actions.filter(action => action && uuidPattern.test(action.id) && typeof action.name === 'string' && actionKinds.includes(action.kind));
 }
 async function loadCommands(file = path.join(root, 'configuration.json')) {
   const config = JSON.parse(await fs.readFile(file, 'utf8'));
-  if (![1, 2, 3].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
+  if (![1, 2, 3, 4].includes(config.version) || !Array.isArray(config.actions)) throw new Error('Unsupported ScreenControl configuration');
   const valid = item => item && uuidPattern.test(item.id) && typeof item.name === 'string';
   const presets = (items, route, kind, group) => (items || []).filter(valid).map(item => ({
     id: item.id, key: `${route}:${item.id}`, name: item.name, route, kind, group, repeatBehavior: 'reapply'
@@ -31,7 +31,7 @@ async function loadCommands(file = path.join(root, 'configuration.json')) {
   ];
 }
 function filterActions(actions, kind) {
-  const kinds = kind.endsWith('.displays') ? ['displays'] : kind.endsWith('.workspace') ? ['arrange', 'open'] : kind.endsWith('.sidecar') ? ['connectSidecar', 'disconnectSidecar'] : [];
+  const kinds = kind.endsWith('.displays') ? ['displays'] : kind.endsWith('.workspace') ? ['arrange', 'open'] : kind.endsWith('.sidecar') ? ['connectSidecar', 'disconnectSidecar'] : kind.endsWith('.keepawake') ? ['enableKeepAwake', 'disableKeepAwake', 'toggleKeepAwake'] : [];
   return actions.filter(action => kinds.includes(action.kind));
 }
 function actionURL(id, request, route = 'run') {

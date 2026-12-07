@@ -73,3 +73,23 @@ test('configuration rejects unknown versions and malformed action identifiers', 
     await assert.rejects(loadActions(file), /Unsupported/);
   } finally { await rm(directory, { recursive: true }); }
 });
+test('schema 4 Keep Awake commands stay separate from existing categories', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'screencontrol-awake-'));
+  try {
+    const file = path.join(directory, 'configuration.json');
+    await writeFile(file, JSON.stringify({ version: 4, actions: [
+      { id, name: 'On', kind: 'enableKeepAwake', keepAwake: { keepDisplayAwake: true, durationMinutes: 60 } },
+      { id: '1AAC90A3-EC03-463E-960B-10642C98FE24', name: 'Off', kind: 'disableKeepAwake' },
+      { id: '2AAC90A3-EC03-463E-960B-10642C98FE24', name: 'Toggle', kind: 'toggleKeepAwake' },
+      { id: '3AAC90A3-EC03-463E-960B-10642C98FE24', name: 'Workspace', kind: 'open' },
+      { id: '4AAC90A3-EC03-463E-960B-10642C98FE24', name: 'Sidecar', kind: 'connectSidecar' }
+    ] }));
+    const commands = await loadCommands(file);
+    assert.equal((await loadActions(file)).length, 5);
+    assert.equal(filterActions(commands, 'com.matwebapps.screencontrol.keepawake').length, 3);
+    assert.equal(filterActions(commands, 'com.matwebapps.screencontrol.workspace').length, 1);
+    assert.equal(filterActions(commands, 'com.matwebapps.screencontrol.sidecar').length, 1);
+    assert.equal(commands[0].route, 'run');
+    assert.equal(commands[0].keepAwake.durationMinutes, 60);
+  } finally { await rm(directory, { recursive: true }); }
+});
