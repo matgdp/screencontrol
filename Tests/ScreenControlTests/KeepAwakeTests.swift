@@ -117,7 +117,7 @@ final class KeepAwakeTests: XCTestCase {
             let id = try KeepAwakePowerClient.native.acquire(display)
             let properties = IOPMAssertionCopyProperties(id)?.takeRetainedValue() as? [String: Any]
             XCTAssertNotNil(properties)
-            XCTAssertEqual(properties?[kIOPMAssertionLevelKey as String] as? Int, 1)
+            XCTAssertEqual(properties?[kIOPMAssertionLevelKey as String] as? Int, Int(kIOPMAssertionLevelOn))
             XCTAssertEqual(properties?[kIOPMAssertionTypeKey as String] as? String,
                            (display ? kIOPMAssertionTypePreventUserIdleDisplaySleep : kIOPMAssertionTypePreventUserIdleSystemSleep) as String)
             try KeepAwakePowerClient.native.release(id)
