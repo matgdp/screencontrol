@@ -109,6 +109,20 @@ struct SidecarOptions: Codable, Equatable {
 }
 
 enum SidecarVerification {
+    static func selectionPoint(in frame: Frame) -> CGPoint? {
+        guard [frame.x, frame.y, frame.width, frame.height].allSatisfy(\.isFinite),
+              frame.width >= 8, frame.height >= 8 else { return nil }
+        let point = CGPoint(x: frame.x + frame.width / 2, y: frame.y + frame.height / 2)
+        return point.x.isFinite && point.y.isFinite ? point : nil
+    }
+    static func matchesSettingsPane(_ label: String, name: String) -> Bool {
+        let value = normalized(label), prefix = "display settings for "
+        guard value.hasPrefix(prefix) else { return false }
+        return matchesDevice(String(value.dropFirst(prefix.count)), name: name)
+    }
+    static func isDisconnectControl(role: String, labels: [String]) -> Bool {
+        role == "AXButton" && labels.contains { normalized($0) == "disconnect" }
+    }
     static func isAddDisplayControl(role: String, identifier: String?, labels: [String]) -> Bool {
         guard ["AXMenuButton", "AXPopUpButton", "AXButton"].contains(role) else { return false }
         let names = labels.map(normalized)

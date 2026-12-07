@@ -44,8 +44,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>$DISPLAY_NAME</string>
   <key>CFBundleIconFile</key><string>AppIcon.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.3.1</string>
-  <key>CFBundleVersion</key><string>8</string>
+  <key>CFBundleShortVersionString</key><string>0.3.2</string>
+  <key>CFBundleVersion</key><string>9</string>
   <key>LSUIElement</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>ScreenControl reads Chrome window and tab titles and URLs to save workspaces, and restores saved tabs in the Chrome profiles you select.</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
