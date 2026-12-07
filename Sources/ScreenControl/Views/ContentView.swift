@@ -56,6 +56,7 @@ struct SettingsView: View {
                 Toggle("Show in Dock", isOn: $store.showInDock)
                 Text("When off, ScreenControl stays in the menu bar. Use its menu-bar icon to open the editor or quit. Closing the editor keeps shortcuts running.").foregroundStyle(.secondary)
             }
+            Section("Keep Awake") { KeepAwakeSettingsControls(store: store) }
             Section("Window control") {
                 AccessibilityAccessView(store: store)
                 Text("ScreenControl uses Accessibility to read window titles and move, resize, minimize, or close the windows you select. Layouts stay on this Mac.").foregroundStyle(.secondary)

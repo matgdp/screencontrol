@@ -7,8 +7,9 @@ import Carbon
 struct ScreenControlApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store = AppStore.shared
+    @StateObject private var awake = KeepAwakeService.shared
     var body: some Scene {
-        MenuBarExtra("ScreenControl", systemImage: "display.2") { MenuBarContent(store: store) }
+        MenuBarExtra("ScreenControl", systemImage: awake.isActive ? "cup.and.saucer.fill" : "display.2") { MenuBarContent(store: store) }
         .commands {
             CommandGroup(after: .undoRedo) {
                 Button("Undo Window Arrangement") { store.undoWindows() }
@@ -77,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         AppStore.shared.revertDisplays()
+        try? KeepAwakeService.shared.stop()
         return .terminateNow
     }
 }

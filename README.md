@@ -8,6 +8,7 @@ A native macOS app for saved display arrangements, workspace window layouts, and
 - **Workspaces:** capture ordinary app windows, select which belong to a workspace, and restore their positions and sizes across displays.
 - **Chrome tabs and profiles:** capture every tab in each normal Chrome window, including tab order and the active tab. Choose which tabs to include and which Chrome profile to use when reopening. Open Workspace adds missing tabs or recreates the saved browser window; Arrange only positions existing windows.
 - **Sidecar actions:** separate Connect Sidecar and Disconnect Sidecar actions for a named iPad. Optionally apply a saved display setup only after the iPad connection state is confirmed. Repeating an action keeps its requested state.
+- **Keep Awake:** temporary native power assertions, with Mac-only or display/screensaver-prevention mode, optional duration, and explicit On, Off, or Toggle actions. The menu-bar icon becomes a cup while active.
 - **Actions:** create separately named actions for a display setup, arranging existing windows, or opening and arranging a workspace. Each can have its own global keyboard shortcut.
 - **Repeat press:** choose Reapply, Show/Minimize, Open/Close Windows, or Open/Quit Apps for each workspace action. Reapply is the default. Quit Apps requires an explicit acknowledgement because unrelated windows in those apps can close too.
 - **Menu bar:** apply a saved display setup, open a workspace, arrange existing workspace windows, or run a custom action directly. Direct presets always reapply; custom actions retain their configured repeat behavior.
@@ -26,7 +27,7 @@ The first press of a workspace action applies the layout. Closing or quitting on
 5. In **Displays**, capture and save each monitor setup. Applying a setup starts a **15-second trial**: choose **Keep** in the window or menu bar, or the app restores the old positions.
 6. Arrange your app windows, choose **Workspaces → Capture Workspace → All App Windows + Chrome Tabs**, select the windows/tabs you want, and save. **Chrome Windows & Tabs Only** can capture Chrome without requiring Accessibility access. Chrome tab access requires its own Automation permission.
 7. In **Actions**, create named actions and optional keyboard shortcuts. Shortcuts must include Command or Control; conflicts are reported. ScreenControl must remain running for global hotkeys. Action links can launch the app.
-8. Double-click the `.streamDeckPlugin` installer. In Stream Deck, find **ScreenControl**, drag **Display Setup**, **Workspace**, or **Sidecar** onto a key, and choose a saved display setup, workspace, or custom action. Workspace keys can open and arrange or arrange existing windows only. Click **Refresh Actions** after adding or renaming setups. Existing saved-action buttons remain compatible. Button titles and icons can be customized in Stream Deck.
+8. Double-click the `.streamDeckPlugin` installer. In Stream Deck, find **ScreenControl**, drag **Display Setup**, **Workspace**, **Sidecar**, or **Keep Awake** onto a key, and choose a saved display setup, workspace, or custom action. Workspace keys can open and arrange or arrange existing windows only. Click **Refresh Actions** after adding or renaming setups. Existing saved-action buttons remain compatible. Button titles and icons can be customized in Stream Deck.
 
 The plugin shows a check when the app acknowledges an action and a warning for failures, partial window arrangements, or a missing acknowledgement. For display actions, the check means the trial started; you still need to choose Keep. App launch delivery alone is not reported as success.
 
@@ -41,6 +42,18 @@ The plugin shows a check when the app acknowledges an action and a warning for f
 - Temporary URLs such as `blob:`, `data:`, and `javascript:` are shown in the capture but are not executed on restore; the action reports them. Missing tabs in an Arrange-only action are not reopened.
 - Workspaces captured before 0.2.0 have only window geometry. **Recapture** them to add all-tab data. The saved display setups remain compatible. Configurations containing browser tab data use schema 2 to prevent older apps silently overwriting it; install the current Stream Deck plugin as well.
 
+## Keep Awake (caffeinate)
+
+Choose **menu bar → Keep Awake**, or use **Settings → Keep Awake**. Select Mac-only mode or **Keep display awake / prevent automatic screensaver**, choose 15 minutes through 8 hours or **Until stopped**, and start the session. Changes to menu/settings options apply when you click Start or Apply Options / Restart Timer. Stop is available while other layout actions or display trials are running.
+
+Create named **Turn Keep Awake on**, **Turn Keep Awake off**, or **Toggle Keep Awake** actions for hotkeys and the new Stream Deck **Keep Awake** action. On restarts the session and timer; Off stops ScreenControl’s current session; Toggle reverses its state. Install plugin **0.4.0** with this app so configuration schema 4 and all older actions are recognized.
+
+There is one active session per ScreenControl process. Sessions start off after app launch, expire automatically if timed, and end on Quit. Closing the editor leaves the app and session running. Changing modes replaces the old assertion rather than accumulating them. This uses the native IOKit power assertions behind caffeinate: PreventUserIdleSystemSleep in Mac-only mode, or PreventUserIdleDisplaySleep in display mode (also used by [SDL’s macOS implementation](https://github.com/libsdl-org/SDL/blob/main/src/video/cocoa/SDL_cocoaevents.m) to suspend the automatic screensaver). No global screensaver, password, lock-screen, or sleep preference is rewritten, and no synthetic keys or mouse movement is used.
+
+Power assertions are requests to macOS, not a way to override explicit Lock, Sleep, lid closure, or system power policies. Display mode prevents idle display sleep and requests automatic screensaver prevention; it does not stop a manually started screensaver or unlock a locked session. Other apps may still hold their own assertions after ScreenControl stops. This feature requires no Accessibility or Screen Recording access.
+
+Automated checks cover session modes, replacement, expiry, stale timers, failures, and action compatibility. CI also creates and releases native assertions and checks their properties. Long idle screensaver behavior on the user’s Mac remains an acceptance check.
+
 ## Sidecar setup
 
 1. In **Actions → New Action**, choose **Connect Sidecar** or **Disconnect Sidecar**.
@@ -54,7 +67,7 @@ A linked layout retains the 15-second Keep/Revert trial. Revert restores positio
 
 If a Sidecar action stops, use **menu bar → Sidecar → Copy Last Diagnostics** or the button in Settings. The local `sidecar-last-attempt.json` report contains the app/macOS version, Accessibility status, last step, and error. It does not capture screenshots or screen recordings. The app explicitly selects Displays in the Settings sidebar if the pane deep link does not navigate there, and reads the display selector separately from unrelated Settings content.
 
-The macOS connect/disconnect control path was tested on the development Mac. The new native automation still needs an on-device acceptance run with the updated app’s Accessibility grant; automated checks do not connect to an iPad.
+Native Connect and Disconnect actions, linked layout Keep trials, and the regression case starting with the HP monitor selected were validated on the development Mac in 0.3.2. Automated checks do not connect to an iPad.
 
 ## Scope and current limits
 
@@ -80,7 +93,7 @@ Use **Show This App in Finder** to locate the exact copy, or **Copy Diagnostics*
 - Window positions use proportions of the usable display area. A per-action option moves windows to the primary display if their saved screen is missing; disabling it leaves those windows alone.
 - Close/quit behavior checks live windows, and reapplying after an app restart starts with arrangement again. Window minimize state and closed documents are not part of arrangement undo.
 - Keep/Revert is app-managed. Normal Quit reverts a pending trial; an app crash or force-quit during the trial can leave the trial arrangement in place. Use System Settings → Displays if recovery is needed.
-- Stream Deck button operation on physical hardware and actual display reconfiguration still need an on-device acceptance test. No automatic monitor or app rearrangement happens just by launching ScreenControl.
+- Stream Deck button operation on physical hardware and actual display reconfiguration still need an on-device acceptance test. No automatic monitor or app rearrangement happens just by launching ScreenControl. Keep Awake also starts off.
 
 ## Menu-bar mode
 
@@ -129,6 +142,8 @@ Build scripts keep compiler caches inside the checkout and disable SwiftPM's nes
 GitHub Actions runs XCTest and Node tests, builds the universal app, verifies both architectures and the ad-hoc signature, validates and packages the plugin with Elgato's official CLI, and uploads the app ZIP and plugin installer. Builds are not automatically published as releases.
 
 ## Acceptance checks
+
+- Start Keep Awake with and without display mode; check idle behavior, timed expiry, Stop, app quit, and manual Lock.
 
 - Save two connected-display setups; apply each, exercise Keep and the timed Revert, and verify the primary screen.
 - Save a workspace containing two different windows from one app; test exact matching and report skipped ambiguous windows.

@@ -35,7 +35,7 @@ final class AppStore: ObservableObject {
         do {
             if FileManager.default.fileExists(atPath: Self.configurationURL.path) {
                 configuration = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: Self.configurationURL))
-                guard (1...3).contains(configuration.version) else { throw ScreenControlError.message("This configuration was saved by a newer version of ScreenControl.") }
+                guard (1...4).contains(configuration.version) else { throw ScreenControlError.message("This configuration was saved by a newer version of ScreenControl.") }
             }
         } catch { configurationReadable = false; self.error = "Could not read saved setups: \(error.localizedDescription). The original file has been left in place. Recover or move configuration.json before restarting ScreenControl." }
         refresh()
@@ -72,6 +72,7 @@ final class AppStore: ObservableObject {
         do {
             if configuration.workspaces.contains(where: { $0.windows.contains(where: { $0.chrome != nil }) }) { configuration.version = 2 }
             if configuration.actions.contains(where: { $0.kind.isSidecar }) { configuration.version = 3 }
+            if configuration.actions.contains(where: { $0.kind.isKeepAwake }) { configuration.version = 4 }
             try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
             let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try encoder.encode(configuration).write(to: Self.configurationURL, options: .atomic)
@@ -107,6 +108,7 @@ final class AppStore: ObservableObject {
         if action.kind.isSidecar {
             guard let sidecar = action.sidecar, !sidecar.deviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { error = "Choose an iPad for the Sidecar action."; return false }
         }
+        if action.kind.isKeepAwake, let options = action.keepAwake, !options.isValid { error = "Choose a supported Keep Awake duration."; return false }
         if let key = action.hotKey, configuration.actions.contains(where: { $0.id != action.id && $0.hotKey?.keyCode == key.keyCode && $0.hotKey?.modifiers == key.modifiers }) {
             error = "That keyboard shortcut belongs to another action."; return false
         }
@@ -182,8 +184,27 @@ final class AppStore: ObservableObject {
         perform(SavedAction(id: id, name: "Apply workspace", kind: openMissing ? .open : .arrange, targetID: id), requestID: requestID)
     }
 
+    func setKeepAwake(_ command: KeepAwakeCommand, options: KeepAwakeOptions = .init()) {
+        do {
+            try KeepAwakeService.shared.apply(command, options: options)
+            status = "Keep Awake: " + KeepAwakeService.shared.status
+        } catch { self.error = error.localizedDescription }
+    }
+
     private func perform(_ action: SavedAction, requestID: String?) {
         let id = action.id
+        // Power controls remain available while a layout or Sidecar trial runs.
+        if let command = action.kind.keepAwakeCommand {
+            do {
+                try KeepAwakeService.shared.apply(command, options: action.keepAwake ?? .init())
+                status = "Keep Awake: " + KeepAwakeService.shared.status
+                receipt(id, requestID, success: true, message: status)
+            } catch {
+                self.error = error.localizedDescription
+                receipt(id, requestID, success: false, message: error.localizedDescription)
+            }
+            return
+        }
         guard !isRunning, trialSeconds == 0 else {
             status = "Finish the current action or display trial first."
             receipt(id, requestID, success: false, message: status); return

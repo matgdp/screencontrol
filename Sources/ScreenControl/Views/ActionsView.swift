@@ -18,7 +18,7 @@ struct ActionsView: View {
                     Button("New Action", systemImage: "plus") { creating = true }.buttonStyle(.borderedProminent)
                 }
                 if store.configuration.actions.isEmpty {
-                    ContentUnavailableView("Make it a button press", systemImage: "command", description: Text("Save a display setup or workspace first, then create an action for it."))
+                    ContentUnavailableView("Make it a button press", systemImage: "command", description: Text("Create a display, workspace, Sidecar, or Keep Awake action."))
                 }
                 ForEach(store.configuration.actions) { action in
                     GroupBox {
@@ -27,11 +27,11 @@ struct ActionsView: View {
                                 Label(action.name, systemImage: action.kind.icon).font(.headline)
                                 Spacer()
                                 if let hotKey = action.hotKey { Text(hotKey.label).font(.system(.callout, design: .monospaced)).padding(5).background(.quaternary, in: RoundedRectangle(cornerRadius: 5)) }
-                                Button("Run") { store.run(action.id) }.disabled(store.isRunning || store.trialSeconds > 0)
+                                Button("Run") { store.run(action.id) }.disabled(!action.kind.isKeepAwake && (store.isRunning || store.trialSeconds > 0))
                                 Button("Edit") { editing = action }
                                 Button(role: .destructive) { deleting = action } label: { Image(systemName: "trash") }.help("Delete action")
                             }
-                            Text("\(action.kind.label) · \(action.sidecar?.deviceName ?? action.repeatBehavior.label)").font(.callout).foregroundStyle(.secondary)
+                            Text("\(action.kind.label) · \(action.kind == .disableKeepAwake ? "Stop current session" : action.keepAwake?.description ?? action.sidecar?.deviceName ?? action.repeatBehavior.label)").font(.callout).foregroundStyle(.secondary)
                             HStack {
                                 Button("Copy Action Link", systemImage: "link") {
                                     NSPasteboard.general.clearContents()
@@ -44,7 +44,7 @@ struct ActionsView: View {
                     }
                 }
                 GroupBox("Stream Deck") {
-                    Text("Install the companion ScreenControl plugin, drag a Display Setup, Workspace, or Sidecar action onto a key, and choose one of your saved actions. Each button uses the behavior you configured here.")
+                    Text("Install the companion ScreenControl plugin, drag a Display Setup, Workspace, Sidecar, or Keep Awake action onto a key, and choose one of your saved actions. Each button uses the behavior you configured here.")
                         .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                 }
             }.padding(24)
@@ -74,6 +74,7 @@ private struct ActionEditor: View {
     @State private var discovering = false
     @State private var discoveryError: String?
     @State private var discoveryTask: Task<Void, Never>?
+    @State private var keepAwakeOptions = KeepAwakeOptions()
     init(store: AppStore, original: SavedAction?) {
         self.store = store; self.original = original
         _name = State(initialValue: original?.name ?? "")
@@ -85,6 +86,7 @@ private struct ActionEditor: View {
         _acknowledgeQuit = State(initialValue: original?.repeatBehavior == .toggleQuit)
         _deviceName = State(initialValue: original?.sidecar?.deviceName ?? "")
         _sidecarLayoutID = State(initialValue: original?.sidecar?.layoutID)
+        _keepAwakeOptions = State(initialValue: original?.keepAwake ?? .init())
     }
     private var targets: [(UUID, String)] {
         kind == .displays ? store.configuration.displayLayouts.map { ($0.id, $0.name) } : store.configuration.workspaces.map { ($0.id, $0.name) }
@@ -95,7 +97,11 @@ private struct ActionEditor: View {
             Form {
                 TextField("Name", text: $name)
                 Picker("Action", selection: $kind) { ForEach(ActionKind.allCases) { Text($0.label).tag($0) } }
-                if kind.isSidecar {
+                if kind.isKeepAwake {
+                    if kind != .disableKeepAwake { KeepAwakeOptionsEditor(options: $keepAwakeOptions) }
+                    Text(kind == .toggleKeepAwake ? "Each press switches Keep Awake on or off." : kind == .disableKeepAwake ? "Stops ScreenControl's current Keep Awake session." : "Each press starts or restarts the session and its timer.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if kind.isSidecar {
                     TextField("iPad name", text: $deviceName)
                     HStack {
                         Button(discovering ? "Finding iPads…" : "Find iPads") {
@@ -152,13 +158,14 @@ private struct ActionEditor: View {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save Action") {
                     let id = original?.id ?? UUID()
-                    guard kind.isSidecar || targetID != nil else { return }
+                    guard kind.isSidecar || kind.isKeepAwake || targetID != nil else { return }
                     let action = SavedAction(id: id, name: name, kind: kind, targetID: targetID ?? id,
                                              repeatBehavior: kind.isWorkspace ? behavior : .reapply, fallbackToMain: fallback, hotKey: binding,
-                                             sidecar: kind.isSidecar ? SidecarOptions(deviceName: deviceName.trimmingCharacters(in: .whitespacesAndNewlines), displayID: original?.sidecar?.deviceName == deviceName ? original?.sidecar?.displayID : nil, layoutID: sidecarLayoutID) : nil)
+                                             sidecar: kind.isSidecar ? SidecarOptions(deviceName: deviceName.trimmingCharacters(in: .whitespacesAndNewlines), displayID: original?.sidecar?.deviceName == deviceName ? original?.sidecar?.displayID : nil, layoutID: sidecarLayoutID) : nil,
+                                             keepAwake: kind.isKeepAwake ? keepAwakeOptions : nil)
                     if store.saveAction(action) { dismiss() }
                 }.buttonStyle(.borderedProminent)
-                    .disabled(discovering || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (kind.isSidecar ? deviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : targetID == nil) || (behavior == .toggleQuit && kind.isWorkspace && !acknowledgeQuit))
+                    .disabled(discovering || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (kind.isKeepAwake ? !keepAwakeOptions.isValid : kind.isSidecar ? deviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : targetID == nil) || (behavior == .toggleQuit && kind.isWorkspace && !acknowledgeQuit))
             }
         }.padding(24).frame(width: 650, height: kind.isSidecar ? 620 : 500)
         .onAppear { store.suspendHotKeys() }
